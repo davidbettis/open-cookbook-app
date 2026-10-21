@@ -37,7 +37,9 @@ struct RecipeLibraryContainerView: View {
             }
         }
         .environment(recipeStore)
-        .task {
+        // Keyed on the folder so changing it in Settings reloads the library
+        .task(id: folderManager.selectedFolderURL) {
+            recipeStore.reset()
             if let folderURL = folderManager.selectedFolderURL {
                 await recipeStore.loadRecipes(from: folderURL)
             }

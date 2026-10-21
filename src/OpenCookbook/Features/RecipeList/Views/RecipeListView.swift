@@ -291,7 +291,7 @@ struct RecipeListView: View {
             .onChange(of: viewModel.recipeStore.recipes) { _, _ in
                 viewModel.syncSearchService()
             }
-            .onChange(of: folderManager.pendingImportMarkdown) { _, markdown in
+            .onChange(of: folderManager.pendingImportMarkdown, initial: true) { _, markdown in
                 if let markdown {
                     folderManager.pendingImportMarkdown = nil
                     handleImportedRecipe(markdown)

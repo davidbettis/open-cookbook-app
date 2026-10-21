@@ -45,6 +45,11 @@ final class FolderManager {
     /// Set by the app entry point; consumed by the recipe list views.
     var pendingImportMarkdown: String?
 
+    /// Error from restoring the saved folder at launch, for the app to show once.
+    /// `init` restores the folder before the first frame, so the error can't
+    /// propagate from there directly.
+    var launchError: FolderError?
+
     /// A user-friendly description of the selected folder location
     var selectedFolderDisplayName: String? {
         guard let url = selectedFolderURL else { return nil }
@@ -72,16 +77,15 @@ final class FolderManager {
             return "iCloud Drive › \(url.lastPathComponent)"
         }
 
-        // Local storage - show just the folder name with device indicator
-        #if os(macOS)
-        return "On My Mac › \(url.lastPathComponent)"
-        #else
-        if UIDevice.current.userInterfaceIdiom == .pad {
+        // Local storage - show just the folder name with device indicator.
+        // Check Mac first: a "Designed for iPad" app reports the .pad idiom there.
+        if isRunningOnMac {
+            return "On My Mac › \(url.lastPathComponent)"
+        } else if UIDevice.current.userInterfaceIdiom == .pad {
             return "On My iPad › \(url.lastPathComponent)"
         } else {
             return "On My iPhone › \(url.lastPathComponent)"
         }
-        #endif
     }
 
     /// Whether the selected folder is in iCloud Drive
@@ -118,7 +122,13 @@ final class FolderManager {
 
     init() {
         // Load saved folder on initialization
-        try? loadSavedFolder()
+        do {
+            try loadSavedFolder()
+        } catch let error as FolderError {
+            launchError = error
+        } catch {
+            // loadSavedFolder only throws FolderError
+        }
     }
 
     // MARK: - Public Methods
@@ -152,13 +162,20 @@ final class FolderManager {
             )
         }
         #endif
+
+        // Switching folders — release the previous one's security scope
+        if let previousURL = selectedFolderURL, previousURL != url {
+            stopAccessingFolder()
+        }
+
         UserDefaults.standard.set(bookmarkData, forKey: "selectedFolderBookmark")
         self.selectedFolderURL = url
         self.folderBookmark = bookmarkData
 
         // Start accessing security-scoped resource to maintain access
-        // after the document picker's defer block stops its access
-        if url.startAccessingSecurityScopedResource() {
+        // after the document picker's defer block stops its access.
+        // Skip if already held (e.g. a stale bookmark re-saved during load).
+        if !isAccessingSecurityScopedResource, url.startAccessingSecurityScopedResource() {
             isAccessingSecurityScopedResource = true
         }
     }
@@ -264,7 +281,9 @@ final class FolderManager {
         guard let documentsURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
             throw FolderError.folderCreationFailed
         }
-        let folderURL = documentsURL.appendingPathComponent("Recipes")
+        // isDirectory: true keeps the URL identical whether or not the folder
+        // exists yet (otherwise Foundation adds a trailing slash only once it does)
+        let folderURL = documentsURL.appendingPathComponent("Recipes", isDirectory: true)
         do {
             try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
         } catch {
@@ -282,7 +301,7 @@ final class FolderManager {
         guard checkiCloudAvailability() else {
             throw FolderError.iCloudUnavailable
         }
-        guard let containerURL = FileManager.default.url(forUbiquityContainerIdentifier: nil)?.appendingPathComponent("Documents/Recipes") else {
+        guard let containerURL = FileManager.default.url(forUbiquityContainerIdentifier: nil)?.appendingPathComponent("Documents/Recipes", isDirectory: true) else {
             throw FolderError.folderCreationFailed
         }
         do {

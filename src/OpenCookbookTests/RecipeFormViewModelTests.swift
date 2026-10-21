@@ -1196,4 +1196,49 @@ struct RecipeFormViewModelTests {
 
         #expect(viewModel.hasUnsavedChanges == true)
     }
+
+    // MARK: - Amount Text Tests
+
+    @Test("ASCII mixed number parses as one quantity")
+    func asciiMixedNumberParses() {
+        let ingredient = EditableIngredient(amount: "1 1/2 cups", name: "sugar").toIngredient()
+
+        #expect(ingredient.amount?.amount == 1.5)
+        #expect(ingredient.amount?.unit == "cups")
+        #expect(ingredient.name == "sugar")
+    }
+
+    @Test("ASCII mixed number without a unit parses")
+    func asciiMixedNumberWithoutUnitParses() {
+        let ingredient = EditableIngredient(amount: "2 3/4", name: "eggs").toIngredient()
+
+        #expect(ingredient.amount?.amount == 2.75)
+        #expect(ingredient.amount?.unit == nil)
+    }
+
+    @Test("Number followed by a fraction-like word keeps it in the unit")
+    func numberWithFractionWordKeepsUnit() {
+        let ingredient = EditableIngredient(amount: "2 1/2-inch pieces", name: "ginger").toIngredient()
+
+        #expect(ingredient.amount?.amount == 2)
+        #expect(ingredient.amount?.unit == "1/2-inch pieces")
+    }
+
+    @Test("Saving keeps fractions as typed instead of rewriting them as decimals")
+    func savingPreservesTypedFractions() {
+        let viewModel = RecipeFormViewModel(mode: .add)
+        viewModel.title = "Fractions"
+        viewModel.yieldsText = "1 1/2 dozen"
+        viewModel.ingredients = [
+            EditableIngredient(amount: "1/2 cup", name: "sugar"),
+            EditableIngredient(amount: "1 1/2 cups", name: "flour")
+        ]
+
+        let markdown = RecipeFileSerializer().serialize(viewModel.buildRecipeFile())
+
+        #expect(markdown.contains("*1/2 cup* sugar"))
+        #expect(markdown.contains("*1 1/2 cups* flour"))
+        #expect(markdown.contains("1 1/2 dozen"))
+        #expect(!markdown.contains("0.5"))
+    }
 }

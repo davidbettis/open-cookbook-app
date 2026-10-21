@@ -14,6 +14,9 @@ struct SettingsView: View {
     @AppStorage("importProvider") private var importProvider: String = "claude"
     @AppStorage("claudeModel") private var claudeModelRawValue: String = AnthropicAPIService.ClaudeModel.sonnet.rawValue
     @State private var apiKey: String = ""
+    /// The key as last read from / written to the Keychain, so saves only happen on a real change
+    @State private var savedAPIKey: String = ""
+    @FocusState private var isAPIKeyFocused: Bool
     @State private var isVerifyingKey = false
     @State private var keyVerified = false
     @State private var showKeyError = false
@@ -156,6 +159,8 @@ struct SettingsView: View {
                 )
             }
             .onAppear { loadAPIKey() }
+            // Save even if the user never pressed Return (e.g. pasted the key and switched tabs)
+            .onDisappear { saveAPIKey() }
             .alert("API Key Error", isPresented: $showKeyError) {
                 Button("OK", role: .cancel) {}
             } message: {
@@ -197,9 +202,11 @@ struct SettingsView: View {
                             .textContentType(.password)
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
+                            .focused($isAPIKeyFocused)
                     } else {
                         SecureField("API Key", text: $apiKey)
                             .textContentType(.password)
+                            .focused($isAPIKeyFocused)
                     }
                     Button {
                         showAPIKey.toggle()
@@ -211,6 +218,9 @@ struct SettingsView: View {
                 }
                 .onSubmit { saveAPIKey() }
                 .onChange(of: apiKey) { _, _ in keyVerified = false }
+                .onChange(of: isAPIKeyFocused) { _, focused in
+                    if !focused { saveAPIKey() }
+                }
 
                 verifyKeyButton
             }
@@ -245,16 +255,19 @@ struct SettingsView: View {
     private func loadAPIKey() {
         if let key = try? KeychainService.read(key: "anthropic-api-key") {
             apiKey = key
+            savedAPIKey = key
         }
     }
 
     private func saveAPIKey() {
+        guard apiKey != savedAPIKey else { return }
         do {
             if apiKey.isEmpty {
                 try KeychainService.delete(key: "anthropic-api-key")
             } else {
                 try KeychainService.save(key: "anthropic-api-key", value: apiKey)
             }
+            savedAPIKey = apiKey
         } catch {
             keyErrorMessage = error.localizedDescription
             showKeyError = true

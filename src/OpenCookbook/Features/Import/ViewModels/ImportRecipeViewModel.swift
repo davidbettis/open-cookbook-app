@@ -198,14 +198,25 @@ class ImportRecipeViewModel {
             quality -= 0.1
         }
 
-        // If still too large, scale down dimensions and retry
-        let scale: CGFloat = 0.5
-        let newSize = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-        let renderer = UIGraphicsImageRenderer(size: newSize)
-        let resized = renderer.image { _ in
-            image.draw(in: CGRect(origin: .zero, size: newSize))
-        }
-        return resized.jpegData(compressionQuality: 0.7)
+        // If still too large, halve the dimensions until it fits. Render at
+        // scale 1: the default format uses the screen scale (3x on iPhone),
+        // which would make the "downscaled" image larger than the original.
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        var current = image
+        var data: Data?
+        repeat {
+            let pixelWidth = current.size.width * current.scale
+            let pixelHeight = current.size.height * current.scale
+            let newSize = CGSize(width: (pixelWidth / 2).rounded(), height: (pixelHeight / 2).rounded())
+            guard newSize.width >= 1, newSize.height >= 1 else { break }
+            let source = current
+            current = UIGraphicsImageRenderer(size: newSize, format: format).image { _ in
+                source.draw(in: CGRect(origin: .zero, size: newSize))
+            }
+            data = current.jpegData(compressionQuality: 0.7)
+        } while (data?.count ?? 0) > maxBytes
+        return data
     }
     #endif
 

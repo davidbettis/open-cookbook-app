@@ -221,11 +221,17 @@ struct RecipeDetailView: View {
     // MARK: - Edit
 
     private func loadFullRecipeAndEdit() {
-        let fileURL = currentRecipeFile?.filePath ?? recipeFile.filePath
+        let existing = currentRecipeFile ?? recipeFile
+        let fileURL = existing.filePath
 
-        recipeToEdit = fileURL.withSecurityScopedAccess {
+        // Parse fresh from disk, but keep the store's ID — a new ID would
+        // detach this view and the list selection from the saved recipe
+        let parsed = fileURL.withSecurityScopedAccess {
             try? parser.parse(from: fileURL)
-        } ?? currentRecipeFile ?? recipeFile
+        }
+        recipeToEdit = parsed.map {
+            RecipeFile(id: existing.id, filePath: fileURL, recipe: $0.recipe, fileModifiedDate: $0.fileModifiedDate)
+        } ?? existing
     }
 
     // MARK: - Copy

@@ -39,6 +39,32 @@ enum QuantityParser {
         // Integers and decimals
         return Double(str)
     }
+
+    /// Parse amount text like "2 cups", "1 1/2 cups", or "½" into an Amount.
+    /// The quantity text is kept as typed (`rawText`), so "1/2" is written back
+    /// to disk as "1/2" rather than "0.5".
+    /// Returns nil if the text doesn't start with a numeric quantity.
+    static func parseAmount(_ text: String) -> Amount? {
+        let parts = text.split(separator: " ", maxSplits: 1).map(String.init)
+        guard let quantityText = parts.first else { return nil }
+        let remainder = parts.count == 2 ? parts[1] : nil
+
+        // Mixed number like "1 1/2 cups": whole number followed by a fraction
+        if let remainder, let whole = Int(quantityText) {
+            let rest = remainder.split(separator: " ", maxSplits: 1).map(String.init)
+            if let fractionText = rest.first, fractionText.contains("/"),
+               let fraction = parse(fractionText) {
+                return Amount(
+                    amount: Double(whole) + fraction,
+                    unit: rest.count == 2 ? rest[1] : nil,
+                    rawText: "\(quantityText) \(fractionText)"
+                )
+            }
+        }
+
+        guard let quantity = parse(quantityText) else { return nil }
+        return Amount(amount: quantity, unit: remainder, rawText: quantityText)
+    }
 }
 
 /// Represents an editable ingredient in the form
@@ -87,27 +113,7 @@ struct EditableIngredient: Identifiable {
     /// Parse amount string into library Amount type.
     /// Returns nil if the text cannot be parsed as a numeric amount.
     private func parseAmount(_ amountString: String) -> Amount? {
-        guard !amountString.isEmpty else { return nil }
-
-        let parts = amountString.split(separator: " ", maxSplits: 1)
-
-        if parts.count >= 2 {
-            let quantityStr = String(parts[0])
-            let unit = String(parts[1])
-
-            if let quantity = QuantityParser.parse(quantityStr) {
-                return Amount(quantity, unit: unit)
-            }
-            return nil
-        } else if parts.count == 1 {
-            let firstPart = String(parts[0])
-            if let quantity = QuantityParser.parse(firstPart) {
-                return Amount(quantity, unit: nil)
-            }
-            return nil
-        }
-
-        return nil
+        QuantityParser.parseAmount(amountString)
     }
 
     /// Returns true if the amount field has text that can't be parsed as a numeric quantity.
@@ -803,23 +809,8 @@ class RecipeFormViewModel: Identifiable {
 
     /// Parse a yield amount string (e.g., "4 servings", "1/2 dozen")
     private func parseYieldAmount(_ str: String) -> Amount {
-        let parts = str.split(separator: " ", maxSplits: 1)
-
-        if parts.count >= 2 {
-            let quantityStr = String(parts[0])
-            let unit = String(parts[1])
-
-            if let quantity = QuantityParser.parse(quantityStr) {
-                return Amount(quantity, unit: unit)
-            }
-        } else if parts.count == 1 {
-            if let quantity = QuantityParser.parse(String(parts[0])) {
-                return Amount(quantity, unit: nil)
-            }
-        }
-
         // Fall back to raw text
-        return Amount(amount: 0, unit: nil, rawText: str)
+        QuantityParser.parseAmount(str) ?? Amount(amount: 0, unit: nil, rawText: str)
     }
 
     /// Current form state for change detection

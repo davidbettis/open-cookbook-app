@@ -76,10 +76,15 @@ struct RecipeListSplitView: View {
         } message: { error in
             Text(error.1.localizedDescription)
         }
-        .onChange(of: viewModel.recipeStore.recipes) { _, _ in
+        .onChange(of: viewModel.recipeStore.recipes) { _, recipes in
             viewModel.syncSearchService()
+            // Clear the detail pane when the selected recipe is gone (deleted,
+            // or the folder changed); `dismiss()` can't do it in a split view
+            if let selected = selectedRecipeFile, !recipes.contains(where: { $0.id == selected.id }) {
+                selectedRecipeFile = nil
+            }
         }
-        .onChange(of: folderManager.pendingImportMarkdown) { _, markdown in
+        .onChange(of: folderManager.pendingImportMarkdown, initial: true) { _, markdown in
             if let markdown {
                 folderManager.pendingImportMarkdown = nil
                 handleImportedRecipe(markdown)

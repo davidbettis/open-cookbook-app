@@ -365,4 +365,136 @@ struct RecipeStoreTests {
         #expect(store.isLoading == false)
         #expect(!store.recipes.isEmpty)
     }
+
+    // MARK: - ID Stability Tests
+
+    private static let stableIDRecipe = """
+    # Probe Cookies
+
+    Cookies.
+
+    *dessert*
+
+    ---
+
+    - *1 cup* flour
+
+    ---
+
+    Bake.
+    """
+
+    @Test("Recipe ID survives the refresh that follows a bulk tag edit")
+    func idStableAfterBulkTagRefresh() async throws {
+        let testDir = createTestDirectory(with: ["cookies.md": Self.stableIDRecipe])
+        let store = RecipeStore()
+        defer {
+            store.reset()
+            cleanupTestDirectory(testDir)
+        }
+
+        await store.loadRecipes(from: testDir)
+        let originalID = try #require(store.recipes.first?.id)
+
+        _ = store.bulkAddTags(["quick"], to: [originalID])
+        // The file monitor triggers this after our own write
+        await store.refreshRecipes()
+
+        #expect(store.recipes.first?.id == originalID)
+        #expect(store.recipes.first?.tags.contains("quick") == true)
+    }
+
+    @Test("Recipe ID survives the refresh that follows updateRecipe")
+    func idStableAfterUpdateRefresh() async throws {
+        let testDir = createTestDirectory(with: ["cookies.md": Self.stableIDRecipe])
+        let store = RecipeStore()
+        defer {
+            store.reset()
+            cleanupTestDirectory(testDir)
+        }
+
+        await store.loadRecipes(from: testDir)
+        var recipeFile = try #require(store.recipes.first)
+        let originalID = recipeFile.id
+
+        recipeFile.recipe.description = "Changed"
+        try await store.updateRecipe(recipeFile)
+        await store.refreshRecipes()
+
+        #expect(store.recipes.first?.id == originalID)
+        #expect(store.recipes.first?.description == "Changed")
+    }
+
+    @Test("Recipe ID survives an external edit to its file")
+    func idStableAfterExternalEdit() async throws {
+        let testDir = createTestDirectory(with: ["cookies.md": Self.stableIDRecipe])
+        let store = RecipeStore()
+        defer {
+            store.reset()
+            cleanupTestDirectory(testDir)
+        }
+
+        await store.loadRecipes(from: testDir)
+        let originalID = try #require(store.recipes.first?.id)
+
+        let fileURL = testDir.appendingPathComponent("cookies.md")
+        let edited = Self.stableIDRecipe.replacingOccurrences(of: "Cookies.", with: "Edited elsewhere.")
+        try edited.write(to: fileURL, atomically: true, encoding: .utf8)
+        // Make sure the modification date differs from the cached one
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(10)], ofItemAtPath: fileURL.path)
+        await store.refreshRecipes()
+
+        #expect(store.recipes.first?.id == originalID)
+        #expect(store.recipes.first?.description == "Edited elsewhere.")
+    }
+
+    // MARK: - Folder Switching Tests
+
+    @Test("Loading a new folder after reset shows only the new folder's recipes")
+    func loadAfterResetSwitchesFolder() async throws {
+        let firstDir = createTestDirectory(with: ["cookies.md": Self.stableIDRecipe])
+        let secondDir = createTestDirectory(with: [
+            "pasta.md": Self.stableIDRecipe.replacingOccurrences(of: "Probe Cookies", with: "Pasta")
+        ])
+        let store = RecipeStore()
+        defer {
+            store.reset()
+            cleanupTestDirectory(firstDir)
+            cleanupTestDirectory(secondDir)
+        }
+
+        await store.loadRecipes(from: firstDir)
+        store.reset()
+        await store.loadRecipes(from: secondDir)
+
+        #expect(store.recipes.map(\.title) == ["Pasta"])
+    }
+
+    @Test("reset() during a load lets the next folder load instead of being skipped")
+    func resetDuringLoadDoesNotBlockNextLoad() async throws {
+        let firstDir = createTestDirectory(with: [
+            "a.md": Self.stableIDRecipe,
+            "b.md": Self.stableIDRecipe,
+            "c.md": Self.stableIDRecipe
+        ])
+        let secondDir = createTestDirectory(with: [
+            "pasta.md": Self.stableIDRecipe.replacingOccurrences(of: "Probe Cookies", with: "Pasta")
+        ])
+        let store = RecipeStore()
+        defer {
+            store.reset()
+            cleanupTestDirectory(firstDir)
+            cleanupTestDirectory(secondDir)
+        }
+
+        let firstLoad = Task { await store.loadRecipes(from: firstDir) }
+        // Let the first load start and suspend inside its pass
+        await Task.yield()
+        store.reset()
+        await store.loadRecipes(from: secondDir)
+        await firstLoad.value
+
+        #expect(store.recipes.map(\.title) == ["Pasta"])
+        #expect(store.isLoading == false)
+    }
 }

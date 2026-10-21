@@ -65,6 +65,10 @@ class RecipeStore {
     /// rather than dropped.
     private var pendingReload = false
 
+    /// Bumped by `reset()` so a load pass that was already running for the
+    /// previous folder discards its results instead of publishing them.
+    private var loadGeneration = 0
+
     // MARK: - Initialization
 
     init(
@@ -97,10 +101,11 @@ class RecipeStore {
         guard !isLoading else { return }
 
         isLoading = true
-        defer { isLoading = false }
+        let generation = loadGeneration
+        defer { finishLoading(generation) }
 
         fileMonitor.startMonitoring(folder: folder)
-        await reloadFromMonitor()
+        await reloadFromMonitor(generation: generation)
     }
 
     /// Refresh recipes (re-scan folder and re-parse changed files)
@@ -118,14 +123,19 @@ class RecipeStore {
         downloadStallTask = nil
 
         isLoading = true
-        defer { isLoading = false }
+        let generation = loadGeneration
+        defer { finishLoading(generation) }
 
         fileMonitor.scanFolder()
-        await reloadFromMonitor()
+        await reloadFromMonitor(generation: generation)
     }
 
     /// Stop monitoring and clear all data
     func reset() {
+        // Abandon any in-flight load so it can't publish the old folder's
+        // recipes, and so a load for the new folder isn't skipped as a duplicate.
+        loadGeneration += 1
+        isLoading = false
         downloadStallTask?.cancel()
         downloadStallTask = nil
         fileMonitor.stopMonitoring()
@@ -155,11 +165,13 @@ class RecipeStore {
             let markdown = serializer.serialize(recipeFile)
             try writeMarkdown(markdown, to: fileURL)
 
+            // Re-parse the written file so the stored copy matches what's on disk
+            let reparsed = try parseWrittenFile(at: fileURL)
             let savedRecipeFile = RecipeFile(
                 id: recipeFile.id,
                 filePath: fileURL,
-                recipe: recipeFile.recipe,
-                fileModifiedDate: Date()
+                recipe: reparsed.recipe,
+                fileModifiedDate: reparsed.fileModifiedDate
             )
 
             insertInStore(savedRecipeFile)
@@ -189,7 +201,7 @@ class RecipeStore {
                 id: recipeFile.id,
                 filePath: fileURL,
                 recipe: reparsed.recipe,
-                fileModifiedDate: Date()
+                fileModifiedDate: reparsed.fileModifiedDate
             )
 
             replaceInStore(updatedRecipeFile)
@@ -239,7 +251,7 @@ class RecipeStore {
                 id: originalID,
                 filePath: filePath,
                 recipe: reparsed.recipe,
-                fileModifiedDate: Date()
+                fileModifiedDate: reparsed.fileModifiedDate
             )
 
             replaceInStore(updatedRecipeFile)
@@ -352,6 +364,20 @@ class RecipeStore {
         }
     }
 
+    /// The file's modification date as recorded on disk
+    private static func modificationDate(of fileURL: URL) -> Date? {
+        let attributes = try? FileManager.default.attributesOfItem(atPath: fileURL.path)
+        return attributes?[.modificationDate] as? Date
+    }
+
+    /// Clear `isLoading` for a load that is still current; a load abandoned by
+    /// `reset()` must not clear the flag for the load that replaced it.
+    private func finishLoading(_ generation: Int) {
+        if generation == loadGeneration {
+            isLoading = false
+        }
+    }
+
     /// Add a new recipe to the store and cache
     private func insertInStore(_ recipeFile: RecipeFile) {
         withAnimation {
@@ -384,11 +410,13 @@ class RecipeStore {
             do {
                 var updated = recipeFile
                 mutation(&updated.recipe.tags)
-                updated.fileModifiedDate = Date()
 
                 try recipeFile.filePath.withSecurityScopedAccess {
                     let markdown = serializer.serialize(updated)
                     try markdown.write(to: recipeFile.filePath, atomically: true, encoding: .utf8)
+                    // Cache the file's real date so the monitor's follow-up
+                    // refresh sees it as unchanged instead of re-parsing it
+                    updated.fileModifiedDate = Self.modificationDate(of: recipeFile.filePath)
                 }
 
                 recipes[index] = updated
@@ -410,19 +438,21 @@ class RecipeStore {
 
     /// Reload the library from the monitor's current file list, coalescing any
     /// monitor events that arrive while the pass is running.
-    private func reloadFromMonitor() async {
-        await performLoadPass()
+    private func reloadFromMonitor(generation: Int) async {
+        await performLoadPass(generation: generation)
 
         // A monitor event arrived while we were loading — fold it into one more
         // pass instead of dropping it. `isLoading` is still true here (the
         // caller's defer hasn't run), so further events keep coalescing. This
         // loops rather than recursing so a folder that keeps changing during a
         // long load doesn't grow the async stack without bound.
-        while pendingReload {
+        while pendingReload, generation == loadGeneration {
             pendingReload = false
             fileMonitor.scanFolder()
-            await performLoadPass()
+            await performLoadPass(generation: generation)
         }
+
+        guard generation == loadGeneration else { return }
 
         scheduleDownloadStallCheck()
     }
@@ -436,7 +466,7 @@ class RecipeStore {
     /// launch) both saturates the cooperative thread pool with blocking reads
     /// and queues work the provider serialises anyway — leaving the progress
     /// counter pinned at 0 while nothing appears to happen.
-    private func performLoadPass() async {
+    private func performLoadPass(generation: Int) async {
         let fileURLs = fileMonitor.fileURLs
         loadingProgress = LoadingProgress(total: fileURLs.count, loaded: 0)
 
@@ -480,6 +510,12 @@ class RecipeStore {
             for _ in 0..<Self.maxConcurrentFileReads { addNext() }
 
             for await (url, modDate, outcome) in group {
+                // `reset()` ran mid-pass — stop before touching the new folder's state
+                guard generation == loadGeneration else {
+                    group.cancelAll()
+                    return
+                }
+
                 switch outcome {
                 case .placeholder:
                     // iCloud hasn't downloaded this yet — request it and defer.
@@ -493,7 +529,15 @@ class RecipeStore {
 
                 case .content(let content):
                     do {
-                        let recipeFile = try parser.parse(content: content, at: url, modDate: modDate)
+                        let parsed = try parser.parse(content: content, at: url, modDate: modDate)
+                        // Keep the existing ID for a changed file so views that
+                        // hold it (selection, detail, navigation) still find it
+                        let recipeFile = RecipeFile(
+                            id: cacheSnapshot[url]?.id ?? parsed.id,
+                            filePath: url,
+                            recipe: parsed.recipe,
+                            fileModifiedDate: modDate
+                        )
                         recipeCache[url] = recipeFile
                         newRecipes.append(recipeFile)
                     } catch {
@@ -510,6 +554,8 @@ class RecipeStore {
                 addNext()
             }
         }
+
+        guard generation == loadGeneration else { return }
 
         pendingDownloadURLs = newPendingURLs
         pendingDownloadCount = newPendingURLs.count

@@ -29,17 +29,20 @@ struct OpenCookbookApp: App {
                 }
             }
             .onAppear {
-                // Load saved folder on launch
-                do {
-                    try folderManager.loadSavedFolder()
-                } catch let error as FolderError {
+                // FolderManager restores the saved folder in init; surface any failure
+                if let error = folderManager.launchError {
                     showError = error
-                } catch {
-                    // Ignore other errors on launch
+                    folderManager.launchError = nil
                 }
 
                 // Check for queued recipe from before onboarding
                 loadQueuedRecipe()
+            }
+            .onChange(of: folderManager.selectedFolderURL) { _, url in
+                // Onboarding just finished — deliver a recipe queued before it
+                if url != nil {
+                    loadQueuedRecipe()
+                }
             }
             .onOpenURL { url in
                 handleIncomingURL(url)
