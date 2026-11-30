@@ -566,9 +566,9 @@ Use `FakeImportKeyStore`, a fake verifier, and a suite `UserDefaults`.
 - [x] T1 `APIKeyFormat` and `SharedKeyError`
 - [x] T2 `SharedKeyPayload`
 - [x] T3 `SharedKeyRecord` and `ImportKeyStore`
-- [ ] T4 Move key access onto `ImportKeyStore`
-- [ ] T5 `mapError`, `.usageLimitReached`, `KeyVerifier`
-- [ ] T6 `SharedKeyMessages`
+- [x] T4 Move key access onto `ImportKeyStore`
+- [x] T5 `mapError`, `.usageLimitReached`, `KeyVerifier`
+- [x] T6 `SharedKeyMessages`
 - [ ] T7 `QRCodeService`
 - [ ] T8 `SharedKeyCoordinator`
 - [ ] T9 `ConfirmSharedKeyViewModel`

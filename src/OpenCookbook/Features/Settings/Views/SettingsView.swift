@@ -13,6 +13,7 @@ struct SettingsView: View {
     @AppStorage("amountDisplayFormat") private var amountDisplayFormat: String = AmountDisplayFormat.original.rawValue
     @AppStorage("importProvider") private var importProvider: String = "claude"
     @AppStorage("claudeModel") private var claudeModelRawValue: String = AnthropicAPIService.ClaudeModel.sonnet.rawValue
+    private let keyStore: any ImportKeyStoring = ImportKeyStore()
     @State private var apiKey: String = ""
     @State private var isVerifyingKey = false
     @State private var keyVerified = false
@@ -243,17 +244,19 @@ struct SettingsView: View {
     // MARK: - Helper Methods
 
     private func loadAPIKey() {
-        if let key = try? KeychainService.read(key: "anthropic-api-key") {
-            apiKey = key
-        }
+        // Reset to empty when no key is stored, so the field never shows a stale key
+        apiKey = (try? keyStore.readKey()) ?? ""
     }
 
     private func saveAPIKey() {
+        // Only write on a real change: saving marks the key as entered by hand,
+        // which would drop the "shared by" record of a key someone shared.
+        guard apiKey != ((try? keyStore.readKey()) ?? "") else { return }
         do {
             if apiKey.isEmpty {
-                try KeychainService.delete(key: "anthropic-api-key")
+                try keyStore.deleteKey()
             } else {
-                try KeychainService.save(key: "anthropic-api-key", value: apiKey)
+                try keyStore.saveKey(apiKey)
             }
         } catch {
             keyErrorMessage = error.localizedDescription

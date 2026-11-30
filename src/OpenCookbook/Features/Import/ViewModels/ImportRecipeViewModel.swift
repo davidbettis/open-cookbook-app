@@ -48,6 +48,13 @@ class ImportRecipeViewModel {
     @ObservationIgnored
     @AppStorage("claudeModel") private var claudeModelRawValue: String = AnthropicAPIService.ClaudeModel.sonnet.rawValue
 
+    @ObservationIgnored
+    private let keyStore: any ImportKeyStoring
+
+    init(keyStore: any ImportKeyStoring = ImportKeyStore()) {
+        self.keyStore = keyStore
+    }
+
     var isImporting: Bool {
         if case .extractingRecipe = state { return true }
         return false
@@ -67,7 +74,7 @@ class ImportRecipeViewModel {
     }
 
     var hasAPIKey: Bool {
-        guard let key = try? KeychainService.read(key: "anthropic-api-key") else { return false }
+        guard let key = try? keyStore.readKey() else { return false }
         return !key.isEmpty
     }
 
@@ -144,7 +151,7 @@ class ImportRecipeViewModel {
         extract: (AnthropicAPIService, String, AnthropicAPIService.ClaudeModel) async throws -> String
     ) async {
         do {
-            guard let apiKey = try KeychainService.read(key: "anthropic-api-key"), !apiKey.isEmpty else {
+            guard let apiKey = try keyStore.readKey(), !apiKey.isEmpty else {
                 state = .error("No API key configured. Add your key in Settings.")
                 return
             }

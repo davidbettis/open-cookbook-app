@@ -258,4 +258,21 @@ struct ImportRecipeViewModelTests {
     func maxPhotosValue() {
         #expect(ImportRecipeViewModel.maxPhotos == 5)
     }
+
+    // MARK: - Key store
+
+    @Test("hasAPIKey reads the injected key store")
+    func hasAPIKeyUsesStore() {
+        #expect(ImportRecipeViewModel(keyStore: FakeImportKeyStore()).hasAPIKey == false)
+        #expect(ImportRecipeViewModel(keyStore: FakeImportKeyStore(key: "")).hasAPIKey == false)
+        #expect(ImportRecipeViewModel(keyStore: FakeImportKeyStore(key: APIKeyFormatTests.fakeKey())).hasAPIKey == true)
+    }
+
+    @Test("Import without a stored key reports the missing key")
+    func importWithoutKey() async {
+        let vm = ImportRecipeViewModel(keyStore: FakeImportKeyStore())
+        vm.urlText = "https://example.com/recipe"
+        await vm.importRecipe()
+        #expect(vm.state == .error("No API key configured. Add your key in Settings."))
+    }
 }

@@ -124,4 +124,48 @@ struct AnthropicAPIServiceTests {
         let error = AnthropicAPIService.APIError.imageTooLarge
         #expect(error.errorDescription?.contains("too large") == true)
     }
+
+    // MARK: - Error mapping
+
+    /// The exact message the API returned for a workspace over its spend limit (2026-11-30).
+    static let workspaceLimitMessage = "You have reached your specified workspace API usage limits. You will regain access on 2026-12-01 at 00:00 UTC."
+
+    @Test("401 maps to invalidAPIKey")
+    func mapUnauthorized() {
+        #expect(AnthropicAPIService.mapError(statusCode: 401, message: "invalid x-api-key") == .invalidAPIKey)
+    }
+
+    @Test("429 maps to rateLimited")
+    func mapRateLimited() {
+        #expect(AnthropicAPIService.mapError(statusCode: 429, message: "") == .rateLimited)
+    }
+
+    @Test("400 with the workspace limit message maps to usageLimitReached")
+    func mapWorkspaceLimit() {
+        let error = AnthropicAPIService.mapError(statusCode: 400, message: Self.workspaceLimitMessage)
+        #expect(error == .usageLimitReached(message: Self.workspaceLimitMessage))
+    }
+
+    @Test("400 with a credit balance message maps to usageLimitReached")
+    func mapCreditBalance() {
+        let error = AnthropicAPIService.mapError(statusCode: 400, message: "Your Credit Balance is too low to access the Anthropic API.")
+        #expect(error == .usageLimitReached(message: ""))
+    }
+
+    @Test("Other errors keep their status", arguments: [
+        (400, "messages: field required"),
+        (403, "You have reached your specified workspace API usage limits."),
+        (500, "Internal server error"),
+        (529, "Overloaded")
+    ])
+    func mapOtherErrors(statusCode: Int, message: String) {
+        #expect(AnthropicAPIService.mapError(statusCode: statusCode, message: message)
+            == .invalidResponse(statusCode: statusCode, message: message))
+    }
+
+    @Test("usageLimitReached has a description")
+    func usageLimitDescription() {
+        #expect(AnthropicAPIService.APIError.usageLimitReached(message: "x").errorDescription
+            == "Your Anthropic account has reached its usage or credit limit. Check your plan in the Claude Console.")
+    }
 }
