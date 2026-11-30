@@ -238,7 +238,7 @@ Replace every direct `KeychainService` call that uses `"anthropic-api-key"` with
 
 #### Steps
 1. `makeImage(from:scale:)`: `CIFilter.qrCodeGenerator()` with the message as UTF-8 data and `correctionLevel = "M"`, an integer-scale `CGAffineTransform`, then `CIContext().createCGImage` and `UIImage`.
-2. `decodePayloads(in:)`: in `Task.detached(priority: .userInitiated)`, make `UIImage(data:)` and get its `cgImage` (throw `.imageUnreadable` if that fails), then run `VNImageRequestHandler(cgImage:)` with `VNDetectBarcodesRequest` and `symbologies = [.qr]`. Collect `payloadStringValue`s in order and throw `.noCodeInImage` if there are none.
+2. `decodePayloads(in:)`: in `Task.detached(priority: .userInitiated)`, make `UIImage(data:)` and get its `cgImage` (throw `.imageUnreadable` if that fails), then run `VNImageRequestHandler(cgImage:)` with `VNDetectBarcodesRequest` and `symbologies = [.qr]`. Collect `payloadStringValue`s in order and throw `.noCodeInImage` if there are none. If Vision's `perform` throws (it does in the Simulator: "Could not create inference context"), fall back to `CIDetector(ofType: CIDetectorTypeQRCode)`. Unit tests on the Simulator therefore cover only the fallback; T20 covers Vision on a device.
 
 #### Tests
 - Round trip: make an image from a payload URL, turn it into PNG data, decode it, and get the same string back.
@@ -569,8 +569,8 @@ Use `FakeImportKeyStore`, a fake verifier, and a suite `UserDefaults`.
 - [x] T4 Move key access onto `ImportKeyStore`
 - [x] T5 `mapError`, `.usageLimitReached`, `KeyVerifier`
 - [x] T6 `SharedKeyMessages`
-- [ ] T7 `QRCodeService`
-- [ ] T8 `SharedKeyCoordinator`
+- [x] T7 `QRCodeService`
+- [x] T8 `SharedKeyCoordinator`
 - [ ] T9 `ConfirmSharedKeyViewModel`
 - [ ] T10 `ConfirmSharedKeyView`
 - [ ] T11 `AddSharedKeyViewModel`

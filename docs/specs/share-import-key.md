@@ -343,8 +343,9 @@ enum QRCodeService {
     /// CGAffineTransform, rendered through CIContext. Returns nil on failure.
     static func makeImage(from string: String, scale: CGFloat = 10) -> UIImage?
 
-    /// Runs VNDetectBarcodesRequest(.qr) in Task.detached(priority: .userInitiated).
-    /// Returns payload strings in detection order.
+    /// Runs VNDetectBarcodesRequest(.qr) in Task.detached(priority: .userInitiated), falling
+    /// back to CIDetector(CIDetectorTypeQRCode) when Vision can't run (the Simulator fails
+    /// with "Could not create inference context"). Returns payload strings in detection order.
     /// Throws .imageUnreadable if the data isn't a decodable image, .noCodeInImage if no QR was found.
     static func decodePayloads(in imageData: Data) async throws(SharedKeyError) -> [String]
 }
@@ -537,7 +538,7 @@ Swift Testing (`@Test`, `#expect`), flat in `src/OpenCookbookTests/`.
 | System Camera → link → confirm (cold launch and warm) | ✓ | ✓ | – |
 | Link during onboarding → sheet after folder chosen | ✓ | | |
 | Link while the import sheet is open → **Review Shared Key…** fallback | ✓ | | |
-| Image from Photos / Files / drag-and-drop | ✓ | ✓ | ✓ |
+| Image from Photos / Files / drag-and-drop (on device this exercises Vision; unit tests on the Simulator only reach the Core Image fallback) | ✓ | ✓ | ✓ |
 | Revoked key → import error names sharer | ✓ | | ✓ |
 | Workspace spend limit hit → limit message | ✓ | | |
 
