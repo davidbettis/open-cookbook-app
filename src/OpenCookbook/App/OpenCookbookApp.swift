@@ -10,6 +10,7 @@ import SwiftUI
 @main
 struct OpenCookbookApp: App {
     @State private var folderManager = FolderManager()
+    @State private var sharedKeyCoordinator = SharedKeyCoordinator()
     @State private var showError: FolderError?
     @State private var importError: Error?
     @State private var showImportError = false
@@ -28,6 +29,7 @@ struct OpenCookbookApp: App {
                     OnboardingView(folderManager: folderManager) { }
                 }
             }
+            .environment(sharedKeyCoordinator)
             .onAppear {
                 // Load saved folder on launch
                 do {

@@ -9,6 +9,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(FolderManager.self) private var folderManager
+    @Environment(SharedKeyCoordinator.self) private var sharedKeyCoordinator
     @AppStorage("autoNumberInstructions") private var autoNumberInstructions = true
     @AppStorage("amountDisplayFormat") private var amountDisplayFormat: String = AmountDisplayFormat.original.rawValue
     @AppStorage("importProvider") private var importProvider: String = "claude"
@@ -157,6 +158,17 @@ struct SettingsView: View {
                 )
             }
             .onAppear { loadAPIKey() }
+            .onChange(of: sharedKeyCoordinator.keyRevision) { _, _ in
+                // A shared key was added or removed elsewhere; show what's stored now
+                loadAPIKey()
+                keyVerified = false
+            }
+            .navigationDestination(for: SettingsRoute.self) { route in
+                switch route {
+                case .addSharedKey:
+                    AddSharedKeyView()
+                }
+            }
             .alert("API Key Error", isPresented: $showKeyError) {
                 Button("OK", role: .cancel) {}
             } message: {
@@ -214,11 +226,13 @@ struct SettingsView: View {
                 .onChange(of: apiKey) { _, _ in keyVerified = false }
 
                 verifyKeyButton
+
+                SharedKeySettingsRows(keyStore: keyStore)
             }
         } header: {
             Text("Import Recipe")
         } footer: {
-            Text("Open Cookbook uses Claude to import recipes from websites or images. Sign up for Claude and get a key at [platform.claude.com/settings/keys](https://platform.claude.com/settings/keys)")
+            Text("Open Cookbook uses Claude to import recipes from websites or images. Sign up for Claude and get a key at [platform.claude.com/settings/keys](https://platform.claude.com/settings/keys). Got a code from someone? Use Add Shared Key.")
         }
     }
 
@@ -258,6 +272,7 @@ struct SettingsView: View {
             } else {
                 try keyStore.saveKey(apiKey)
             }
+            sharedKeyCoordinator.keyDidChange()
         } catch {
             keyErrorMessage = error.localizedDescription
             showKeyError = true
@@ -309,4 +324,5 @@ struct SettingsView: View {
 #Preview {
     SettingsView()
         .environment(FolderManager())
+        .environment(SharedKeyCoordinator())
 }
