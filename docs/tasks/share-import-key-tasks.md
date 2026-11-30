@@ -571,8 +571,8 @@ Use `FakeImportKeyStore`, a fake verifier, and a suite `UserDefaults`.
 - [x] T6 `SharedKeyMessages`
 - [x] T7 `QRCodeService`
 - [x] T8 `SharedKeyCoordinator`
-- [ ] T9 `ConfirmSharedKeyViewModel`
-- [ ] T10 `ConfirmSharedKeyView`
+- [x] T9 `ConfirmSharedKeyViewModel`
+- [x] T10 `ConfirmSharedKeyView`
 - [ ] T11 `AddSharedKeyViewModel`
 - [ ] T12 `AddSharedKeyView` (image)
 - [ ] T13 Settings rows and routing
