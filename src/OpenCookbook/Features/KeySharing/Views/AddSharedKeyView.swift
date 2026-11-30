@@ -10,6 +10,7 @@ import SwiftUI
 
 struct AddSharedKeyView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @State private var viewModel: AddSharedKeyViewModel
     @State private var photoItem: PhotosPickerItem?
     @State private var showFileImporter = false
@@ -28,6 +29,10 @@ struct AddSharedKeyView: View {
                 Text("If someone shared recipe import with you, add their key from the QR code they sent.")
             }
 
+            if viewModel.canScanLive {
+                scanSection
+            }
+
             Section {
                 chooseImageButton
 
@@ -37,6 +42,13 @@ struct AddSharedKeyView: View {
                 if let error = viewModel.error {
                     Label(error.errorDescription ?? "Something went wrong.", systemImage: "exclamationmark.circle")
                         .foregroundStyle(.red)
+                    if error == .cameraPermissionDenied {
+                        Button("Open Settings") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) {
+                                openURL(url)
+                            }
+                        }
+                    }
                 }
             } footer: {
                 Text(isMac
@@ -46,6 +58,7 @@ struct AddSharedKeyView: View {
         }
         .navigationTitle("Add Shared Key")
         .disabled(viewModel.isReadingImage)
+        .onDisappear { viewModel.stopScanning() }
         .onChange(of: photoItem) { _, item in
             guard let item else { return }
             photoItem = nil
@@ -63,6 +76,32 @@ struct AddSharedKeyView: View {
         }
         .sheet(item: $viewModel.payloadToConfirm, onDismiss: closeIfFinished) { payload in
             ConfirmSharedKeyView(payload: payload) { didFinish = true }
+        }
+    }
+
+    @ViewBuilder
+    private var scanSection: some View {
+        Section {
+            if viewModel.isScanning {
+                QRScannerView { viewModel.handleScanned($0) }
+                    .frame(height: 320)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .listRowInsets(EdgeInsets())
+                    .accessibilityLabel("Camera viewfinder")
+
+                if let hint = viewModel.scanHint {
+                    Text(hint).foregroundStyle(.secondary)
+                }
+                Button("Stop Scanning") { viewModel.stopScanning() }
+            } else {
+                Button {
+                    Task { await viewModel.startScanning() }
+                } label: {
+                    Label("Scan QR Code", systemImage: "qrcode.viewfinder")
+                }
+            }
+        } footer: {
+            Text("Point the camera at the code on the other person's screen.")
         }
     }
 

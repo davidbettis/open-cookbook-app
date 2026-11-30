@@ -5,9 +5,24 @@
 //  Turns a scanned code or an image of one into a shared key to confirm
 //
 
+import AVFoundation
 import Foundation
 import Observation
 import VisionKit
+
+/// Camera permission and scanner availability, injectable for tests.
+struct CameraAccess: Sendable {
+    var authorizationStatus: @MainActor @Sendable () -> AVAuthorizationStatus
+    var requestAccess: @MainActor @Sendable () async -> Bool
+    /// False when scanning is restricted or the camera is in use elsewhere.
+    var isScannerAvailable: @MainActor @Sendable () -> Bool
+
+    static let system = CameraAccess(
+        authorizationStatus: { AVCaptureDevice.authorizationStatus(for: .video) },
+        requestAccess: { await AVCaptureDevice.requestAccess(for: .video) },
+        isScannerAvailable: { DataScannerViewController.isAvailable }
+    )
+}
 
 @MainActor
 @Observable
@@ -28,14 +43,17 @@ final class AddSharedKeyViewModel {
 
     @ObservationIgnored private var lastRejectedScan: String?
     @ObservationIgnored private let decodeImage: QRDecoder
+    @ObservationIgnored private let cameraAccess: CameraAccess
 
     init(
         canScanLive: Bool = AddSharedKeyViewModel.liveScanningSupported,
+        cameraAccess: CameraAccess = .system,
         decodeImage: @escaping QRDecoder = { data throws(SharedKeyError) in
             try await QRCodeService.decodePayloads(in: data)
         }
     ) {
         self.canScanLive = canScanLive
+        self.cameraAccess = cameraAccess
         self.decodeImage = decodeImage
     }
 
@@ -45,11 +63,29 @@ final class AddSharedKeyViewModel {
 
     // MARK: - Live scanning
 
-    /// Starts the live scanner. Camera permission handling arrives with the
-    /// scanner itself (Task 16).
+    /// Starts the live scanner, asking for camera access the first time.
     func startScanning() async {
         error = nil
         guard canScanLive else {
+            error = .cameraUnavailable
+            return
+        }
+
+        switch cameraAccess.authorizationStatus() {
+        case .authorized:
+            break
+        case .notDetermined:
+            guard await cameraAccess.requestAccess() else {
+                error = .cameraPermissionDenied
+                return
+            }
+        default:
+            // .denied or .restricted
+            error = .cameraPermissionDenied
+            return
+        }
+
+        guard cameraAccess.isScannerAvailable() else {
             error = .cameraUnavailable
             return
         }

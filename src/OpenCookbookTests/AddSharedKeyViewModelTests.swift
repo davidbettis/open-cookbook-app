@@ -5,9 +5,22 @@
 //  Tests for AddSharedKeyViewModel
 //
 
+import AVFoundation
 import Foundation
 import Testing
 @testable import OpenCookbook
+
+extension CameraAccess {
+    static let granted = status(.authorized)
+
+    static func status(_ status: AVAuthorizationStatus) -> CameraAccess {
+        CameraAccess(authorizationStatus: { status }, requestAccess: { false }, isScannerAvailable: { true })
+    }
+
+    static func notDetermined(allows: Bool) -> CameraAccess {
+        CameraAccess(authorizationStatus: { .notDetermined }, requestAccess: { allows }, isScannerAvailable: { true })
+    }
+}
 
 @MainActor
 @Suite("AddSharedKeyViewModel Tests")
@@ -29,7 +42,7 @@ struct AddSharedKeyViewModelTests {
 
     @Test("A valid scan stops scanning and asks to confirm")
     func validScan() async throws {
-        let vm = AddSharedKeyViewModel(canScanLive: true)
+        let vm = AddSharedKeyViewModel(canScanLive: true, cameraAccess: .granted)
         await vm.startScanning()
         #expect(vm.isScanning)
 
@@ -43,7 +56,7 @@ struct AddSharedKeyViewModelTests {
 
     @Test("Other codes show a hint and keep scanning")
     func otherCode() async {
-        let vm = AddSharedKeyViewModel(canScanLive: true)
+        let vm = AddSharedKeyViewModel(canScanLive: true, cameraAccess: .granted)
         await vm.startScanning()
 
         vm.handleScanned("https://example.com")
@@ -55,7 +68,7 @@ struct AddSharedKeyViewModelTests {
 
     @Test("A broken key code explains what's wrong")
     func brokenKeyCode() async {
-        let vm = AddSharedKeyViewModel(canScanLive: true)
+        let vm = AddSharedKeyViewModel(canScanLive: true, cameraAccess: .granted)
         await vm.startScanning()
         vm.handleScanned("opencookbook://import-key?v=2&provider=claude&key=x")
         #expect(vm.scanHint == SharedKeyError.unsupportedVersion(2).errorDescription)
@@ -63,7 +76,7 @@ struct AddSharedKeyViewModelTests {
 
     @Test("Restarting the scanner clears the hint")
     func restartClearsHint() async {
-        let vm = AddSharedKeyViewModel(canScanLive: true)
+        let vm = AddSharedKeyViewModel(canScanLive: true, cameraAccess: .granted)
         await vm.startScanning()
 
         vm.handleScanned("first")
@@ -80,6 +93,47 @@ struct AddSharedKeyViewModelTests {
     @Test("Scanning isn't offered where the camera can't scan")
     func cannotScan() async {
         let vm = AddSharedKeyViewModel(canScanLive: false)
+        await vm.startScanning()
+        #expect(!vm.isScanning)
+        #expect(vm.error == .cameraUnavailable)
+    }
+
+    // MARK: - Camera permission
+
+    @Test("First use asks for camera access and scans when allowed")
+    func asksAndAllowed() async {
+        let vm = AddSharedKeyViewModel(canScanLive: true, cameraAccess: .notDetermined(allows: true))
+        await vm.startScanning()
+        #expect(vm.isScanning)
+        #expect(vm.error == nil)
+    }
+
+    @Test("First use asks for camera access and explains a refusal")
+    func asksAndRefused() async {
+        let vm = AddSharedKeyViewModel(canScanLive: true, cameraAccess: .notDetermined(allows: false))
+        await vm.startScanning()
+        #expect(!vm.isScanning)
+        #expect(vm.error == .cameraPermissionDenied)
+    }
+
+    @Test("Denied or restricted access explains how to fix it", arguments: [
+        AVAuthorizationStatus.denied, .restricted
+    ])
+    func deniedAccess(status: AVAuthorizationStatus) async {
+        let vm = AddSharedKeyViewModel(canScanLive: true, cameraAccess: .status(status))
+        await vm.startScanning()
+        #expect(!vm.isScanning)
+        #expect(vm.error == .cameraPermissionDenied)
+    }
+
+    @Test("An unavailable scanner is reported after permission")
+    func scannerUnavailable() async {
+        let access = CameraAccess(
+            authorizationStatus: { .authorized },
+            requestAccess: { true },
+            isScannerAvailable: { false }
+        )
+        let vm = AddSharedKeyViewModel(canScanLive: true, cameraAccess: access)
         await vm.startScanning()
         #expect(!vm.isScanning)
         #expect(vm.error == .cameraUnavailable)

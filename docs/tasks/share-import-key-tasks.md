@@ -578,7 +578,7 @@ Use `FakeImportKeyStore`, a fake verifier, and a suite `UserDefaults`.
 - [x] T13 Settings rows and routing
 - [x] T14 `ShareImportKeyViewModel`
 - [x] T15 `ShareImportKeyView`
-- [ ] T16 `QRScannerView` and camera permission
+- [x] T16 (code; device check pending) `QRScannerView` and camera permission
 - [ ] T17 URL scheme, routing, root sheet
 - [ ] T18 Sharer-aware errors
 - [ ] T19 Privacy, docs, release notes
