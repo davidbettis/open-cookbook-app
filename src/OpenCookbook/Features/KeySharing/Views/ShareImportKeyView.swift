@@ -1,0 +1,199 @@
+//
+//  ShareImportKeyView.swift
+//  OpenCookbook
+//
+//  Where a key owner turns a capped workspace key into a QR code to share
+//
+
+import SwiftUI
+
+struct ShareImportKeyView: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var viewModel: ShareImportKeyViewModel
+    @State private var showKey = false
+
+    // Force unwrap is safe: a fixed, valid URL literal.
+    private static let consoleURL = URL(string: "https://platform.claude.com")!
+
+    init(viewModel: ShareImportKeyViewModel = ShareImportKeyViewModel()) {
+        _viewModel = State(initialValue: viewModel)
+    }
+
+    var body: some View {
+        Form {
+            setupSection
+            keySection
+            createSection
+
+            if let payload = viewModel.readyPayload, let image = viewModel.qrImage {
+                Section {
+                    ShareCodeCard(viewModel: viewModel, payload: payload, image: image)
+                }
+            }
+        }
+        .navigationTitle("Share an Import Key")
+        .confirmationDialog(
+            "Share Your Main Key?",
+            isPresented: $viewModel.showOwnKeyConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Share Anyway", role: .destructive) {
+                Task { await viewModel.confirmShareOwnKey() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This is the key this app uses. Anyone with the code can spend from it until you disable it. Create a separate workspace key with a spend limit instead.")
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { viewModel.isCodeHidden = true }
+        }
+        .onDisappear { viewModel.clear() }
+        .toast(isPresented: $viewModel.didCopyLink, message: "Link copied")
+    }
+
+    private var setupSection: some View {
+        Section {
+            Text("1. In the Claude Console, create a workspace for this person.")
+            Text("2. Set a monthly spend limit on it.")
+            Text("3. Create an API key in that workspace and paste it below.")
+            Link("Open the Claude Console", destination: Self.consoleURL)
+            Label(
+                "Never share your main key. Anyone with this code can use it until you disable it in the Console. The limit can take about a minute to stop requests.",
+                systemImage: "exclamationmark.triangle.fill"
+            )
+            .font(.callout)
+            .foregroundStyle(.orange)
+        } header: {
+            Text("Before You Share")
+        }
+    }
+
+    private var keySection: some View {
+        Section {
+            HStack {
+                // No .password content type: iOS shouldn't offer to save this key.
+                Group {
+                    if showKey {
+                        TextField("Workspace API Key", text: $viewModel.keyInput)
+                    } else {
+                        SecureField("Workspace API Key", text: $viewModel.keyInput)
+                    }
+                }
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+
+                Button {
+                    showKey.toggle()
+                } label: {
+                    Image(systemName: showKey ? "eye.slash" : "eye")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(showKey ? "Hide key" : "Show key")
+            }
+
+            TextField("Your Name (optional)", text: $viewModel.fromName)
+                .textContentType(.name)
+        } header: {
+            Text("Key to Share")
+        } footer: {
+            if let error = viewModel.keyFormatError {
+                Text(error).foregroundStyle(.red)
+            } else {
+                Text("Your name is shown to the person you share with.")
+            }
+        }
+    }
+
+    private var createSection: some View {
+        Section {
+            Button {
+                Task { await viewModel.createCode() }
+            } label: {
+                HStack {
+                    Text("Verify & Create Code")
+                    Spacer()
+                    if viewModel.state == .verifying {
+                        ProgressView()
+                    }
+                }
+            }
+            .disabled(!viewModel.canCreate)
+
+            if case .failed(let message) = viewModel.state {
+                Label(message, systemImage: "exclamationmark.circle")
+                    .foregroundStyle(.red)
+            }
+        }
+    }
+}
+
+/// The finished QR code with its details and sharing actions.
+private struct ShareCodeCard: View {
+    @Bindable var viewModel: ShareImportKeyViewModel
+    let payload: SharedKeyPayload
+    let image: UIImage
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(uiImage: image)
+                .interpolation(.none)
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: 280)
+                .blur(radius: viewModel.isCodeHidden ? 24 : 0)
+                .overlay {
+                    if viewModel.isCodeHidden {
+                        Button("Tap to Show Code") { viewModel.isCodeHidden = false }
+                            .buttonStyle(.borderedProminent)
+                    }
+                }
+                .accessibilityLabel("QR code for sharing your import key")
+
+            VStack(spacing: 4) {
+                if let from = payload.from {
+                    Text("From: \(from)")
+                }
+                Text(payload.maskedKey)
+                    .monospaced()
+                    .foregroundStyle(.secondary)
+            }
+
+            Text("Share this privately, e.g. in person or a direct message.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+
+            HStack {
+                ShareLink(
+                    item: Image(uiImage: image),
+                    preview: SharePreview("Open Cookbook import key", image: Image(uiImage: image))
+                ) {
+                    Label("Share…", systemImage: "square.and.arrow.up")
+                }
+                .buttonStyle(.bordered)
+
+                Button {
+                    viewModel.copyLink()
+                } label: {
+                    Label("Copy Link", systemImage: "link")
+                }
+                .buttonStyle(.bordered)
+            }
+            .disabled(viewModel.isCodeHidden)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+    }
+}
+
+#if DEBUG
+#Preview {
+    NavigationStack {
+        ShareImportKeyView(viewModel: ShareImportKeyViewModel(
+            store: PreviewImportKeyStore(key: PreviewKeys.own),
+            verifier: PreviewKeys.slowSuccess
+        ))
+    }
+}
+#endif

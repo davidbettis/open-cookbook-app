@@ -167,6 +167,8 @@ struct SettingsView: View {
                 switch route {
                 case .addSharedKey:
                     AddSharedKeyView()
+                case .shareImportKey:
+                    ShareImportKeyView()
                 }
             }
             .alert("API Key Error", isPresented: $showKeyError) {

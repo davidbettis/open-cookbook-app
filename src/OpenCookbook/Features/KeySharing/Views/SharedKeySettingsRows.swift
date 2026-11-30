@@ -10,6 +10,7 @@ import SwiftUI
 /// Destinations pushed from Settings.
 enum SettingsRoute: Hashable {
     case addSharedKey
+    case shareImportKey
 }
 
 struct SharedKeySettingsRows: View {
@@ -43,6 +44,10 @@ struct SharedKeySettingsRows: View {
 
             NavigationLink(value: SettingsRoute.addSharedKey) {
                 Label("Add Shared Key…", systemImage: "qrcode.viewfinder")
+            }
+
+            NavigationLink(value: SettingsRoute.shareImportKey) {
+                Label("Share an Import Key…", systemImage: "qrcode")
             }
         }
         .onAppear(perform: refreshStatus)
