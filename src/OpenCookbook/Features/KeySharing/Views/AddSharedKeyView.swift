@@ -1,0 +1,106 @@
+//
+//  AddSharedKeyView.swift
+//  OpenCookbook
+//
+//  Where a recipient adds a key someone shared with them
+//
+
+import PhotosUI
+import SwiftUI
+
+struct AddSharedKeyView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var viewModel: AddSharedKeyViewModel
+    @State private var photoItem: PhotosPickerItem?
+    @State private var showFileImporter = false
+    /// Set when the confirmation finished, so this screen closes after the sheet does.
+    @State private var didFinish = false
+
+    init(viewModel: AddSharedKeyViewModel = AddSharedKeyViewModel()) {
+        _viewModel = State(initialValue: viewModel)
+    }
+
+    private var isMac: Bool { ProcessInfo.processInfo.isiOSAppOnMac }
+
+    var body: some View {
+        Form {
+            Section {
+                Text("If someone shared recipe import with you, add their key from the QR code they sent.")
+            }
+
+            Section {
+                chooseImageButton
+
+                if viewModel.isReadingImage {
+                    ProgressView("Reading the code…")
+                }
+                if let error = viewModel.error {
+                    Label(error.errorDescription ?? "Something went wrong.", systemImage: "exclamationmark.circle")
+                        .foregroundStyle(.red)
+                }
+            } footer: {
+                Text(isMac
+                    ? "Choose a screenshot or image of the code. You can also drag an image here."
+                    : "Choose a screenshot or photo of the code.")
+            }
+        }
+        .navigationTitle("Add Shared Key")
+        .disabled(viewModel.isReadingImage)
+        .onChange(of: photoItem) { _, item in
+            guard let item else { return }
+            photoItem = nil
+            Task { await loadPhoto(item) }
+        }
+        .fileImporter(isPresented: $showFileImporter, allowedContentTypes: [.image]) { result in
+            if case .success(let url) = result {
+                Task { await viewModel.handleImageFile(url) }
+            }
+        }
+        .dropDestination(for: Data.self) { items, _ in
+            guard let data = items.first else { return false }
+            Task { await viewModel.handleImageData(data) }
+            return true
+        }
+        .sheet(item: $viewModel.payloadToConfirm, onDismiss: closeIfFinished) { payload in
+            ConfirmSharedKeyView(payload: payload) { didFinish = true }
+        }
+    }
+
+    @ViewBuilder
+    private var chooseImageButton: some View {
+        if isMac {
+            Button {
+                showFileImporter = true
+            } label: {
+                Label("Choose Image…", systemImage: "photo")
+            }
+        } else {
+            PhotosPicker(selection: $photoItem, matching: .images) {
+                Label("Choose Image…", systemImage: "photo")
+            }
+        }
+    }
+
+    private func loadPhoto(_ item: PhotosPickerItem) async {
+        guard let data = try? await item.loadTransferable(type: Data.self) else {
+            viewModel.error = .imageUnreadable
+            return
+        }
+        await viewModel.handleImageData(data)
+    }
+
+    private func closeIfFinished() {
+        if didFinish {
+            dismiss()
+        }
+    }
+}
+
+#if DEBUG
+#Preview {
+    NavigationStack {
+        AddSharedKeyView(viewModel: AddSharedKeyViewModel(canScanLive: false))
+    }
+    .environment(SharedKeyCoordinator())
+}
+#endif

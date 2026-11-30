@@ -573,8 +573,8 @@ Use `FakeImportKeyStore`, a fake verifier, and a suite `UserDefaults`.
 - [x] T8 `SharedKeyCoordinator`
 - [x] T9 `ConfirmSharedKeyViewModel`
 - [x] T10 `ConfirmSharedKeyView`
-- [ ] T11 `AddSharedKeyViewModel`
-- [ ] T12 `AddSharedKeyView` (image)
+- [x] T11 `AddSharedKeyViewModel`
+- [x] T12 `AddSharedKeyView` (image)
 - [ ] T13 Settings rows and routing
 - [ ] T14 `ShareImportKeyViewModel`
 - [ ] T15 `ShareImportKeyView`
