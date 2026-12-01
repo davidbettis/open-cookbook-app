@@ -182,7 +182,7 @@ class ImportRecipeViewModel {
             state = .success(markdown)
         } catch let error as AnthropicAPIService.APIError {
             logger.error("API error: \(error.errorDescription ?? "unknown")")
-            state = .error(error.errorDescription ?? "An unknown error occurred.")
+            state = .error(SharedKeyMessages.importFailureText(error, status: keyStore.sharedKeyStatus()))
         } catch {
             logger.error("Import failed: \(error.localizedDescription)")
             state = .error("Could not extract a recipe from \(failureContext). \(fallbackHint)")

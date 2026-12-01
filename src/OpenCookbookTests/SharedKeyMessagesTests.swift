@@ -45,6 +45,30 @@ struct SharedKeyMessagesTests {
             == "The shared key has reached its spending limit for now. Ask the person who shared it to raise it, or try again later.")
     }
 
+    // MARK: - Import failure text (import and Settings verify)
+
+    @Test("Shared invalid key shows the sharer message")
+    func importTextSharedInvalid() {
+        #expect(SharedKeyMessages.importFailureText(.invalidAPIKey, status: .shared(from: "David"))
+            == "The key shared by David no longer works. Ask them for a new code.")
+    }
+
+    @Test("Shared key over its limit shows the sharer limit message")
+    func importTextSharedLimit() {
+        #expect(SharedKeyMessages.importFailureText(Self.limit, status: .shared(from: "David"))
+            == "David's shared key has reached its spending limit for now. Ask them to raise it, or try again later.")
+    }
+
+    @Test("A key that isn't shared keeps the existing messages")
+    func importTextNotShared() {
+        #expect(SharedKeyMessages.importFailureText(.invalidAPIKey, status: .notShared)
+            == APIError.invalidAPIKey.errorDescription)
+        #expect(SharedKeyMessages.importFailureText(Self.limit, status: .notShared)
+            == Self.limit.errorDescription)
+        #expect(SharedKeyMessages.importFailureText(.rateLimited, status: .shared(from: "David"))
+            == APIError.rateLimited.errorDescription)
+    }
+
     // MARK: - Confirm failures
 
     @Test("Confirm failures name the sharer")

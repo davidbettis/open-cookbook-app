@@ -37,6 +37,12 @@ enum SharedKeyMessages {
         }
     }
 
+    /// The full text to show for an import or Settings verify failure: the
+    /// sharer-aware message when one applies, otherwise the error's own text.
+    static func importFailureText(_ error: APIError, status: SharedKeyStatus) -> String {
+        importFailure(error, status: status) ?? error.errorDescription ?? "An unknown error occurred."
+    }
+
     /// Text for a failed check when a recipient confirms a shared key.
     static func confirmFailure(_ error: APIError, from: String?) -> String {
         let sharer = from ?? "the person who shared it"

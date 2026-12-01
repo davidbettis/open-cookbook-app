@@ -291,7 +291,8 @@ struct SettingsView: View {
             _ = try await service.verifyAPIKey(apiKey)
             keyVerified = true
         } catch {
-            keyErrorMessage = error.localizedDescription
+            // verifyAPIKey throws only APIError (typed throws).
+            keyErrorMessage = SharedKeyMessages.importFailureText(error, status: keyStore.sharedKeyStatus())
             showKeyError = true
         }
     }
