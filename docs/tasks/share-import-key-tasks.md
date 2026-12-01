@@ -583,5 +583,13 @@ Use `FakeImportKeyStore`, a fake verifier, and a suite `UserDefaults`.
 - [x] T18 Sharer-aware errors
 - [x] T19 Privacy, docs, release notes
 - [ ] T20 Security review and manual matrix
+  - [x] 2026-12-01 `grep sk-ant-` in source: only `APIKeyFormat.prefix` and a doc comment
+  - [x] 2026-12-01 `strings` on Release `.app`: only the bare `sk-ant-` prefix; no full key-shaped strings
+  - [x] 2026-12-01 Logging: only `SharedKeyCoordinator`'s two category-only lines; no URL, query, or `from`
+  - [x] 2026-12-01 Pasteboard: key written only in `ShareImportKeyViewModel.writeToSystemPasteboard` (local only, 2-minute expiry)
+  - [x] 2026-12-01 `UserDefaults`: only the record (SHA-256 fingerprint), the owner's name, and the provider; never the key or a pending payload
+  - [x] 2026-12-01 Unit suite passes (iPhone 17 Pro / iOS 26.2; the iOS 27 runtime's files are missing on this Mac)
+  - [ ] Manual matrix on iPhone, iPad, Mac (includes T17's link checks)
+  - [ ] `/code-review` on the branch diff
 
 **Estimated total:** 7 Low, 11 Medium, 1 High, plus T0. That's about 25–35 focused hours, a bit above the PRD's 4–4.5 days because it includes the move to `ImportKeyStore` and the security pass.
