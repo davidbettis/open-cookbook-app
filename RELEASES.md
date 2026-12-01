@@ -1,5 +1,9 @@
 # Release History
 
+1.0.10
+- Share recipe import with someone you trust: turn your Claude API key into a QR code in Settings, and they can scan it in the app, with the Camera app, or from an image
+- Settings shows who shared your key, and import errors tell you who to ask when a shared key stops working
+
 1.0.9
 - bug: library could hang on "Loading 0 of N recipes..." at launch, most often on Mac with a large iCloud folder
 - bug: library stopped noticing recipes added, changed, or removed outside the app

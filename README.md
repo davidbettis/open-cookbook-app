@@ -15,6 +15,7 @@ A free, open, standards-based recipe manager for iOS and macOS. Your recipes, yo
 - Full-text search across titles, ingredients, tags, and instructions
 - Create and edit recipes with a form-based editor or raw Markdown
 - Import recipes from websites using the Anthropic Claude API (bring your own key)
+- Share recipe import with someone you trust using a QR code
 - Automatic sync across your devices via iCloud Drive
 
 ## RecipeMD Format

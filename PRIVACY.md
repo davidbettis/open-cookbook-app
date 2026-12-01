@@ -5,7 +5,7 @@ layout: base
 
 # Privacy Policy for Open Cookbook
 
-Last updated: 2026-02-22
+Last updated: 2026-12-01
 
 ## No Data Collection by Us
 
@@ -65,6 +65,18 @@ The Import from Website and Import from Photo features both use the Anthropic Cl
 * We do not receive, log, or have access to any data exchanged between your device and Anthropic's servers.
 
 **If you do not use these features**, no data is ever sent to Anthropic or any other third-party AI service.
+
+## Sharing an Import Key (Optional)
+
+Open Cookbook lets someone who has an Anthropic API key share it with a person they trust, so that person can import recipes too. The key is shared as a QR code or an `opencookbook://` link that the owner shows or sends themselves.
+
+**When you share or add a shared key:**
+
+* Nothing new is collected. The QR code is made on the owner's device, and sharing it doesn't send anything to us.
+* Before making a code, and again when someone adds a shared key, Open Cookbook checks the key with Anthropic. Those checks are the only network requests, and they go only to Anthropic.
+* A shared key is stored on your device in the iOS Keychain, the same way as a key you type in Settings.
+* The app also saves the name of the person who shared the key, so it can tell you who to ask if the key stops working. That name stays on your device.
+* Anyone who has the QR code or link can use the key, so share it only with people you trust. You can remove a shared key in Settings at any time.
 
 ## Images in Recipes
 

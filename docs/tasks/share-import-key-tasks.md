@@ -581,7 +581,7 @@ Use `FakeImportKeyStore`, a fake verifier, and a suite `UserDefaults`.
 - [x] T16 `QRScannerView` and camera permission
 - [x] T17 (code; device check pending) URL scheme, routing, root sheet
 - [x] T18 Sharer-aware errors
-- [ ] T19 Privacy, docs, release notes
+- [x] T19 Privacy, docs, release notes
 - [ ] T20 Security review and manual matrix
 
 **Estimated total:** 7 Low, 11 Medium, 1 High, plus T0. That's about 25–35 focused hours, a bit above the PRD's 4–4.5 days because it includes the move to `ImportKeyStore` and the security pass.
