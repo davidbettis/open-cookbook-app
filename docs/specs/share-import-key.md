@@ -88,6 +88,8 @@ There's no backend, nothing secret is compiled into the binary, and the only net
 - [ ] AC-5.5: Closing the sheet during verification cancels the task, and a cancelled task never writes.
 - [ ] AC-5.6: **Cancel** leaves all state unchanged.
 
+> **Revised 2026-12-01:** Feature 7 replaces the single stored key. Where Features 5 and 6 say a shared key replaces the current key, or describe a lone "Shared by" status row and **Remove Shared Key**, Feature 7's list, selection, and per-key remove apply instead.
+
 ### Feature 6: Shared-key status and errors (recipient)
 - [ ] AC-6.1: When `ImportKeyStore.sharedKeyStatus()` is `.shared(from:)`, the Import section shows "Shared by {from}" ("Using a shared key" when `from` is nil) and a destructive **Remove Shared Key** button. The button asks for confirmation, then deletes the Keychain item and the record.
 - [ ] AC-6.2: Shared status is derived, not just a flag. It's `.shared` only while the SHA-256 fingerprint in the record matches the key currently in the Keychain. Any other way the key changes, such as typing in Settings or deleting it, makes the status `.notShared` without extra bookkeeping.
@@ -128,12 +130,13 @@ struct ImportKeyEntry: Codable, Identifiable, Equatable, Sendable {
 ```
 
 - **Keychain:** one item per entry, account `import-key.<uuid>`, in the existing `com.opencookbook.api-keys` service.
-- **UserDefaults:** `importKeys` (JSON array of `ImportKeyEntry`) and `selectedImportKeyID`. Neither holds a secret.
-- **Add:** write the Keychain item first, then the list. If the app stops between the two, an unlisted Keychain item can be left behind but is never used. Adding also cleans up unlisted items.
+- **UserDefaults:** `importKeys`, one JSON value (`ImportKeyList`) holding the entries and the selected ID, so the two can't get out of step. It holds no secret; `maskedKey` keeps only the last four characters.
+- **Add:** write the Keychain item first, then the list. If the app stops between the two, an unlisted Keychain item can be left behind. It's never read.
 - **Remove:** update the list first, then delete the Keychain item. A failed delete leaves an unlisted item, never a listed entry without a key.
-- **Read:** an entry whose Keychain item is missing is dropped from the list.
+- **Read:** an entry whose Keychain item is definitely missing is dropped from the list. A Keychain read error keeps the entry, because losing it would lose the key.
+- **Testing:** `ImportKeyStore` takes a `SecretStorage` (Keychain in the app) and a `DataDefaults` (UserDefaults in the app). Tests and previews use in-memory versions of both, so they run the real list rules instead of a fake.
 
-`ImportKeyStoring` becomes `entries()`, `selectedEntry()`, `readSelectedKey()`, `readKey(id:)`, `add(_:source:) -> ImportKeyEntry`, `select(id:)`, `remove(id:)`, and `entry(matching:)`. `SharedKeyStatus` is replaced by `ImportKeyEntry.Source`.
+`ImportKeyStoring` becomes `entries()`, `selectedEntry()`, `readSelectedKey()`, `entry(matching:)`, `add(_:source:) -> ImportKeyEntry`, `select(id:)`, and `remove(id:)`. `SharedKeyStatus` is replaced by `ImportKeyEntry.Source`.
 
 ## Technical Design
 

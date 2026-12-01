@@ -9,20 +9,11 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(FolderManager.self) private var folderManager
-    @Environment(SharedKeyCoordinator.self) private var sharedKeyCoordinator
     @AppStorage("autoNumberInstructions") private var autoNumberInstructions = true
     @AppStorage("amountDisplayFormat") private var amountDisplayFormat: String = AmountDisplayFormat.original.rawValue
     @AppStorage("importProvider") private var importProvider: String = "claude"
     @AppStorage("claudeModel") private var claudeModelRawValue: String = AnthropicAPIService.ClaudeModel.sonnet.rawValue
     private let keyStore: any ImportKeyStoring = ImportKeyStore()
-    @State private var apiKey: String = ""
-    /// The key as last loaded or saved, to tell whether the field has unsaved edits.
-    @State private var storedAPIKey: String = ""
-    @State private var isVerifyingKey = false
-    @State private var keyVerified = false
-    @State private var showKeyError = false
-    @State private var keyErrorMessage = ""
-    @State private var showAPIKey = false
     @State private var showFolderPicker = false
     @State private var showChangeConfirmation = false
     @State private var selectedURL: URL?
@@ -83,6 +74,11 @@ struct SettingsView: View {
                 }
 
                 importRecipeSection
+
+                if importProvider == "claude" {
+                    ImportKeysSection(keyStore: keyStore)
+                    ShareAccessSection()
+                }
 
                 #if DEBUG
                 Section {
@@ -159,26 +155,15 @@ struct SettingsView: View {
                     }
                 )
             }
-            .onAppear { loadAPIKey() }
-            .onChange(of: sharedKeyCoordinator.keyRevision) { _, _ in
-                // A shared key was added or removed elsewhere; show what's stored now,
-                // unless the field holds a key the person typed and hasn't saved yet.
-                guard apiKey == storedAPIKey else { return }
-                loadAPIKey()
-                keyVerified = false
-            }
             .navigationDestination(for: SettingsRoute.self) { route in
                 switch route {
+                case .addOwnKey:
+                    AddOwnKeyView()
                 case .addSharedKey:
                     AddSharedKeyView()
                 case .shareImportKey:
                     ShareImportKeyView()
                 }
-            }
-            .alert("API Key Error", isPresented: $showKeyError) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(keyErrorMessage)
             }
             .alert("Error Loading Samples", isPresented: $showSampleLoadError) {
                 Button("OK", role: .cancel) {}
@@ -209,99 +194,15 @@ struct SettingsView: View {
                         Text(model.displayName).tag(model.rawValue)
                     }
                 }
-
-                HStack {
-                    if showAPIKey {
-                        TextField("API Key", text: $apiKey)
-                            .textContentType(.password)
-                            .autocorrectionDisabled()
-                            .textInputAutocapitalization(.never)
-                    } else {
-                        SecureField("API Key", text: $apiKey)
-                            .textContentType(.password)
-                    }
-                    Button {
-                        showAPIKey.toggle()
-                    } label: {
-                        Image(systemName: showAPIKey ? "eye.slash" : "eye")
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                }
-                .onSubmit { saveAPIKey() }
-                .onChange(of: apiKey) { _, _ in keyVerified = false }
-
-                verifyKeyButton
-
-                SharedKeySettingsRows(keyStore: keyStore)
             }
         } header: {
             Text("Import Recipe")
         } footer: {
-            Text("Open Cookbook uses Claude to import recipes from websites or images. Sign up for Claude and get a key at [platform.claude.com/settings/keys](https://platform.claude.com/settings/keys). Got a code from someone? Use Add Shared Key.")
+            Text("Open Cookbook uses Claude to import recipes from websites or images.")
         }
-    }
-
-    private var verifyKeyButton: some View {
-        Button {
-            Task { await verifyKey() }
-        } label: {
-            HStack {
-                Text("Verify Key")
-                Spacer()
-                if isVerifyingKey {
-                    ProgressView()
-                        .scaleEffect(0.8)
-                } else if keyVerified {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                }
-            }
-        }
-        .disabled(apiKey.isEmpty || isVerifyingKey)
     }
 
     // MARK: - Helper Methods
-
-    private func loadAPIKey() {
-        // Reset to empty when no key is stored, so the field never shows a stale key
-        apiKey = (try? keyStore.readKey()) ?? ""
-        storedAPIKey = apiKey
-    }
-
-    private func saveAPIKey() {
-        // Only write on a real change: saving marks the key as entered by hand,
-        // which would drop the "shared by" record of a key someone shared.
-        guard apiKey != ((try? keyStore.readKey()) ?? "") else { return }
-        do {
-            if apiKey.isEmpty {
-                try keyStore.deleteKey()
-            } else {
-                try keyStore.saveKey(apiKey)
-            }
-            storedAPIKey = apiKey
-            sharedKeyCoordinator.keyDidChange()
-        } catch {
-            keyErrorMessage = error.localizedDescription
-            showKeyError = true
-        }
-    }
-
-    private func verifyKey() async {
-        saveAPIKey()
-        isVerifyingKey = true
-        defer { isVerifyingKey = false }
-
-        do {
-            let service = AnthropicAPIService()
-            _ = try await service.verifyAPIKey(apiKey)
-            keyVerified = true
-        } catch {
-            // verifyAPIKey throws only APIError (typed throws).
-            keyErrorMessage = SharedKeyMessages.importFailureText(error, status: keyStore.sharedKeyStatus())
-            showKeyError = true
-        }
-    }
 
     private func loadSampleRecipes() {
         isLoadingSamples = true

@@ -33,7 +33,7 @@ struct ShareImportKeyView: View {
         }
         .navigationTitle("Share an Import Key")
         .confirmationDialog(
-            "Share Your Main Key?",
+            "Share a Key You Use?",
             isPresented: $viewModel.showOwnKeyConfirmation,
             titleVisibility: .visible
         ) {
@@ -42,7 +42,7 @@ struct ShareImportKeyView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This is the key this app uses. Anyone with the code can spend from it until you disable it. Create a separate workspace key with a spend limit instead.")
+            Text("This key is in your Claude Keys list. Anyone with the code can spend from it until you disable it. Create a separate workspace key with a spend limit instead.")
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { viewModel.isCodeHidden = true }
@@ -191,7 +191,7 @@ private struct ShareCodeCard: View {
 #Preview {
     NavigationStack {
         ShareImportKeyView(viewModel: ShareImportKeyViewModel(
-            store: PreviewImportKeyStore(key: PreviewKeys.own),
+            store: ImportKeyStore.inMemory([(PreviewKeys.own, .own)]),
             verifier: PreviewKeys.slowSuccess
         ))
     }

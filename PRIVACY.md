@@ -74,9 +74,9 @@ Open Cookbook lets someone who has an Anthropic API key share it with a person t
 
 * Nothing new is collected. The QR code is made on the owner's device, and sharing it doesn't send anything to us.
 * Before making a code, and again when someone adds a shared key, Open Cookbook checks the key with Anthropic. Those checks are the only network requests, and they go only to Anthropic.
-* A shared key is stored on your device in the iOS Keychain, the same way as a key you type in Settings.
-* The app also saves the name of the person who shared the key, so it can tell you who to ask if the key stops working. That name stays on your device.
-* Anyone who has the QR code or link can use the key, so share it only with people you trust. You can remove a shared key in Settings at any time.
+* Each key in your list, your own or shared, is stored on your device in the iOS Keychain.
+* The app also saves a short description of each key on your device: whether it's yours or who shared it, and its last four characters, so Settings can tell the keys apart and errors can tell you who to ask. The full key is never stored outside the Keychain.
+* Anyone who has the QR code or link can use the key, so share it only with people you trust. You can remove any key in Settings at any time.
 
 ## Images in Recipes
 

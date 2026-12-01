@@ -2,22 +2,18 @@
 //  SharedKeyRecord.swift
 //  OpenCookbook
 //
-//  Non-secret bookkeeping for a key that someone shared with this device
+//  Who shared the single key stored before the key list existed
 //
 
 import Foundation
 
-/// Stored in UserDefaults next to a shared key. Holds no secret: the fingerprint
-/// is a SHA-256 hash of a high-entropy key.
+/// Written by builds that stored one key. Read once, during migration to the key
+/// list, to tell whether that key was shared and by whom. Holds no secret: the
+/// fingerprint is a SHA-256 hash of a high-entropy key.
 struct SharedKeyRecord: Codable, Equatable, Sendable {
     let from: String?
     /// Lowercase hex SHA-256 of the shared key. The record only counts while this
-    /// matches the key in the Keychain, so it can never describe a different key.
+    /// matches the legacy key, so it can never describe a different key.
     let keyFingerprint: String
     let addedAt: Date
-}
-
-enum SharedKeyStatus: Equatable, Sendable {
-    case notShared
-    case shared(from: String?)
 }

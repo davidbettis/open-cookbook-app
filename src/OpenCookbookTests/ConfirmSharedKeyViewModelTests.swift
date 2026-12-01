@@ -39,40 +39,36 @@ struct ConfirmSharedKeyViewModelTests {
 
     // MARK: - Initial state
 
-    @Test("With no stored key the sheet offers to add it")
+    @Test("With no keys the sheet offers to add it")
     func newKey() throws {
-        let vm = ConfirmSharedKeyViewModel(payload: try Self.payload(), store: FakeImportKeyStore())
+        let vm = ConfirmSharedKeyViewModel(payload: try Self.payload(), store: ImportKeyStore.inMemory())
         #expect(vm.state == .review)
-        #expect(!vm.replacesExistingKey)
+        #expect(vm.selectionNote == nil)
         #expect(vm.confirmTitle == "Add Key")
         #expect(vm.headline == "David is sharing recipe import with you")
     }
 
     @Test("Without a name the headline says someone")
     func anonymousHeadline() throws {
-        let vm = ConfirmSharedKeyViewModel(payload: try Self.payload(from: nil), store: FakeImportKeyStore())
+        let vm = ConfirmSharedKeyViewModel(payload: try Self.payload(from: nil), store: ImportKeyStore.inMemory())
         #expect(vm.headline == "Someone is sharing recipe import with you")
     }
 
-    @Test("A different stored key will be replaced")
-    func replacesKey() throws {
-        let vm = ConfirmSharedKeyViewModel(payload: try Self.payload(), store: FakeImportKeyStore(key: Self.ownKey))
+    @Test("With another key selected, the sheet says imports will switch")
+    func switchesSelection() throws {
+        let store = ImportKeyStore.inMemory([(Self.ownKey, .own)])
+        let vm = ConfirmSharedKeyViewModel(payload: try Self.payload(), store: store)
         #expect(vm.state == .review)
-        #expect(vm.replacesExistingKey)
-        #expect(vm.confirmTitle == "Replace Key")
+        #expect(vm.confirmTitle == "Add Key")
+        #expect(vm.selectionNote == "Imports will use this key instead of My Key (\(APIKeyFormat.masked(Self.ownKey))). You can switch back in Settings.")
     }
 
-    @Test("An empty stored key doesn't count as one to replace")
-    func emptyStoredKey() throws {
-        let vm = ConfirmSharedKeyViewModel(payload: try Self.payload(), store: FakeImportKeyStore(key: ""))
-        #expect(!vm.replacesExistingKey)
-    }
-
-    @Test("The same key is already set up")
-    func alreadyInstalled() throws {
-        let vm = ConfirmSharedKeyViewModel(payload: try Self.payload(), store: FakeImportKeyStore(key: Self.sharedKey))
-        #expect(vm.state == .alreadyInstalled)
-        #expect(!vm.replacesExistingKey)
+    @Test("A key already in the list is recognized")
+    func alreadyAdded() throws {
+        let store = ImportKeyStore.inMemory([(Self.sharedKey, .shared(from: "David"))])
+        let vm = ConfirmSharedKeyViewModel(payload: try Self.payload(), store: store)
+        #expect(vm.state == .alreadyAdded)
+        #expect(vm.selectionNote == nil)
     }
 
     // MARK: - Confirming
@@ -81,7 +77,7 @@ struct ConfirmSharedKeyViewModelTests {
     func confirmSuccess() async throws {
         let defaults = try makeDefaults()
         defer { defaults.removePersistentDomain(forName: suiteName) }
-        let store = FakeImportKeyStore(key: Self.ownKey)
+        let store = ImportKeyStore.inMemory([(Self.ownKey, .own)])
         let counter = Counter()
         let vm = ConfirmSharedKeyViewModel(
             payload: try Self.payload(),
@@ -94,8 +90,9 @@ struct ConfirmSharedKeyViewModelTests {
         await vm.confirm()
 
         #expect(vm.state == .saved)
-        #expect(store.key == Self.sharedKey)
-        #expect(store.sharedKeyStatus() == .shared(from: "David"))
+        #expect(try store.readSelectedKey() == Self.sharedKey)
+        #expect(store.selectedEntry()?.source == .shared(from: "David"))
+        #expect(store.entry(matching: Self.ownKey) != nil)
         #expect(defaults.string(forKey: "importProvider") == "claude")
         #expect(defaults.string(forKey: "claudeModel") == "claude-opus-4-6")
         #expect(counter.verifyCalls == 1)
@@ -110,7 +107,9 @@ struct ConfirmSharedKeyViewModelTests {
     func confirmFailure(error: APIError, message: String) async throws {
         let defaults = try makeDefaults()
         defer { defaults.removePersistentDomain(forName: suiteName) }
-        let store = FakeImportKeyStore(key: Self.ownKey)
+        let secrets = InMemorySecretStorage()
+        let store = ImportKeyStore.inMemory([(Self.ownKey, .own)], secrets: secrets)
+        let writesBefore = secrets.writeCount
         let counter = Counter()
         let vm = ConfirmSharedKeyViewModel(
             payload: try Self.payload(),
@@ -123,15 +122,15 @@ struct ConfirmSharedKeyViewModelTests {
         await vm.confirm()
 
         #expect(vm.state == .failed(message))
-        #expect(store.key == Self.ownKey)
-        #expect(store.writeCount == 0)
+        #expect(try store.readSelectedKey() == Self.ownKey)
+        #expect(secrets.writeCount == writesBefore)
         #expect(defaults.string(forKey: "importProvider") == "other")
         #expect(counter.keyChanges == 0)
     }
 
     @Test("Try again after a failure can succeed")
     func retryAfterFailure() async throws {
-        let store = FakeImportKeyStore()
+        let store = ImportKeyStore.inMemory()
         let counter = Counter()
         let vm = ConfirmSharedKeyViewModel(
             payload: try Self.payload(),
@@ -148,12 +147,13 @@ struct ConfirmSharedKeyViewModelTests {
         #expect(vm.state == .failed(SharedKeyMessages.networkFailure))
         await vm.confirm()
         #expect(vm.state == .saved)
-        #expect(store.key == Self.sharedKey)
+        #expect(try store.readSelectedKey() == Self.sharedKey)
     }
 
     @Test("Closing the sheet during the check saves nothing")
     func cancelledDuringVerify() async throws {
-        let store = FakeImportKeyStore()
+        let secrets = InMemorySecretStorage()
+        let store = ImportKeyStore.inMemory(secrets: secrets)
         let counter = Counter()
         // Keep the continuation alive: a released continuation ends the stream early.
         let (gate, continuation) = AsyncStream<Void>.makeStream()
@@ -173,17 +173,17 @@ struct ConfirmSharedKeyViewModelTests {
         task.cancel()
         await task.value
 
-        #expect(store.writeCount == 0)
-        #expect(store.key == nil)
+        #expect(secrets.writeCount == 0)
+        #expect(store.entries().isEmpty)
         #expect(counter.keyChanges == 0)
         #expect(vm.state == .review)
     }
 
     @Test("A save error is reported")
     func saveFails() async throws {
-        let store = FakeImportKeyStore()
-        store.writeError = .saveFailed(-25299)
-        let vm = ConfirmSharedKeyViewModel(payload: try Self.payload(), store: store, verifier: { _ in }, defaults: try makeDefaults())
+        let secrets = InMemorySecretStorage()
+        secrets.writeError = .saveFailed(-25299)
+        let vm = ConfirmSharedKeyViewModel(payload: try Self.payload(), store: ImportKeyStore.inMemory(secrets: secrets), verifier: { _ in }, defaults: try makeDefaults())
         defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
 
         await vm.confirm()
@@ -200,7 +200,7 @@ struct ConfirmSharedKeyViewModelTests {
         let counter = Counter()
         let vm = ConfirmSharedKeyViewModel(
             payload: try Self.payload(),
-            store: FakeImportKeyStore(),
+            store: ImportKeyStore.inMemory(),
             verifier: { _ in counter.verifyCalls += 1 },
             defaults: try makeDefaults()
         )
@@ -211,11 +211,14 @@ struct ConfirmSharedKeyViewModelTests {
         #expect(counter.verifyCalls == 1)
     }
 
-    // MARK: - Already installed
+    // MARK: - Already added
 
-    @Test("An installed key gets the new sharer's name")
-    func alreadyInstalledUpdatesName() throws {
-        let store = FakeImportKeyStore(key: Self.sharedKey, sharedFrom: .some("Old Name"))
+    @Test("A listed key gets the new sharer's name and is selected")
+    func alreadyAddedUpdatesAndSelects() throws {
+        let store = ImportKeyStore.inMemory([
+            (Self.sharedKey, .shared(from: "Old Name")),
+            (Self.ownKey, .own)
+        ])
         let counter = Counter()
         let vm = ConfirmSharedKeyViewModel(
             payload: try Self.payload(from: "David"),
@@ -223,15 +226,19 @@ struct ConfirmSharedKeyViewModelTests {
             onKeyChanged: { counter.keyChanges += 1 }
         )
 
-        vm.finishAlreadyInstalled()
+        vm.finishAlreadyAdded()
 
-        #expect(store.sharedKeyStatus() == .shared(from: "David"))
+        #expect(store.selectedEntry()?.source == .shared(from: "David"))
+        #expect(try store.readSelectedKey() == Self.sharedKey)
+        #expect(store.entries().count == 2)
         #expect(counter.keyChanges == 1)
     }
 
-    @Test("An installed key with the same sharer isn't rewritten")
-    func alreadyInstalledSameName() throws {
-        let store = FakeImportKeyStore(key: Self.sharedKey, sharedFrom: .some("David"))
+    @Test("A listed, selected key with the same sharer isn't rewritten")
+    func alreadyAddedSameName() throws {
+        let defaults = InMemoryDefaults()
+        let store = ImportKeyStore.inMemory([(Self.sharedKey, .shared(from: "David"))], defaults: defaults)
+        let before = defaults.data(forKey: ImportKeyStore.listDefaultsKey)
         let counter = Counter()
         let vm = ConfirmSharedKeyViewModel(
             payload: try Self.payload(from: "David"),
@@ -239,9 +246,9 @@ struct ConfirmSharedKeyViewModelTests {
             onKeyChanged: { counter.keyChanges += 1 }
         )
 
-        vm.finishAlreadyInstalled()
+        vm.finishAlreadyAdded()
 
-        #expect(store.writeCount == 0)
+        #expect(defaults.data(forKey: ImportKeyStore.listDefaultsKey) == before)
         #expect(counter.keyChanges == 0)
     }
 }

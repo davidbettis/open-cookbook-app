@@ -12,10 +12,10 @@ import Observation
 @Observable
 final class ConfirmSharedKeyViewModel {
     enum State: Equatable {
-        /// Waiting for the person to add or replace the key.
+        /// Waiting for the person to add the key.
         case review
-        /// The stored key is already this key.
-        case alreadyInstalled
+        /// This key is already in the list.
+        case alreadyAdded
         case verifying
         case saved
         case failed(String)
@@ -25,8 +25,8 @@ final class ConfirmSharedKeyViewModel {
     static let importProviderDefaultsKey = "importProvider"
 
     let payload: SharedKeyPayload
-    /// A different key is stored and will be replaced.
-    let replacesExistingKey: Bool
+    /// The key imports use now, if it's a different one. Adding this key selects it instead.
+    let currentSelection: ImportKeyEntry?
     private(set) var state: State
 
     /// Called after the stored key changes. Settable so a view can connect it to
@@ -50,14 +50,10 @@ final class ConfirmSharedKeyViewModel {
         self.defaults = defaults
         self.onKeyChanged = onKeyChanged
 
-        let existingKey = (try? store.readKey()) ?? nil
-        if existingKey == payload.key {
-            state = .alreadyInstalled
-            replacesExistingKey = false
-        } else {
-            state = .review
-            replacesExistingKey = !(existingKey ?? "").isEmpty
-        }
+        let existing = store.entry(matching: payload.key)
+        let selected = store.selectedEntry()
+        state = existing == nil ? .review : .alreadyAdded
+        currentSelection = selected?.id == existing?.id ? nil : selected
     }
 
     var headline: String {
@@ -68,7 +64,13 @@ final class ConfirmSharedKeyViewModel {
     }
 
     var confirmTitle: String {
-        replacesExistingKey ? "Replace Key" : "Add Key"
+        "Add Key"
+    }
+
+    /// Says which key imports will stop using, when adding this one changes that.
+    var selectionNote: String? {
+        guard let currentSelection, state != .saved else { return nil }
+        return "Imports will use this key instead of \(currentSelection.displayName) (\(currentSelection.maskedKey)). You can switch back in Settings."
     }
 
     var isVerifying: Bool {
@@ -99,7 +101,7 @@ final class ConfirmSharedKeyViewModel {
         }
 
         do {
-            try store.saveSharedKey(payload.key, from: payload.from)
+            try store.add(payload.key, source: .shared(from: payload.from))
         } catch {
             state = .failed("Couldn't save the key. \(error.localizedDescription)")
             return
@@ -111,17 +113,20 @@ final class ConfirmSharedKeyViewModel {
         state = .saved
     }
 
-    /// The key is already installed: refresh who shared it if that changed.
-    func finishAlreadyInstalled() {
-        guard state == .alreadyInstalled,
-              store.sharedKeyStatus() != .shared(from: payload.from) else {
+    /// The key is already in the list: select it and refresh who shared it.
+    func finishAlreadyAdded() {
+        guard state == .alreadyAdded,
+              let existing = store.entry(matching: payload.key) else {
             return
         }
+        let source = ImportKeyEntry.Source.shared(from: payload.from)
+        guard existing.source != source || store.selectedEntry()?.id != existing.id else { return }
         do {
-            try store.saveSharedKey(payload.key, from: payload.from)
+            // The key is already listed, so this only updates the entry and selects it.
+            try store.add(payload.key, source: source)
             onKeyChanged()
         } catch {
-            // The key itself is already in place; only the "shared by" label is stale.
+            // Nothing is written to the Keychain for a listed key, so this can't fail in practice.
         }
     }
 }

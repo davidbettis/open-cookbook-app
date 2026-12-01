@@ -607,13 +607,13 @@ The single-key design is replaced by a list of keys (spec Feature 7). Done in th
   - [x] 2026-12-01 Pasteboard: key written only in `ShareImportKeyViewModel.writeToSystemPasteboard` (local only, 2-minute expiry)
   - [x] 2026-12-01 `UserDefaults`: only the record (SHA-256 fingerprint), the owner's name, and the provider; never the key or a pending payload
   - [x] 2026-12-01 Unit suite passes (iPhone 17 Pro / iOS 26.2; the iOS 27 runtime's files are missing on this Mac)
-  - [ ] Manual matrix on iPhone, iPad, Mac (includes T17's link checks)
+  - [ ] Manual matrix on iPhone, iPad, Mac (includes T17's link checks, plus key list: upgrade from an install with a typed key, upgrade with a shared key, add a shared key alongside your own, switch keys, remove the selected key)
   - [x] 2026-12-01 `/code-review` on the branch diff. Fixed: a stale failed check overrode a newer key's check; HTTP 402 not mapped to `.usageLimitReached`; Cancel or swipe on an already-set-up or saved key skipped `finish()`; camera start failures were silent; a `keyRevision` change overwrote unsaved typing in Settings; a committed editor swap file.
     Left for now: the root sheet while another sheet is open (Open Question 3, check on device); view models rebuilt on parent refresh (one Keychain read each time); `ShareImportKeyView` is about 120 lines
 
-- [ ] T21 `ImportKeyEntry`, list store, migration
-- [ ] T22 Move callers onto the list
-- [ ] T23 Settings sections and Add My Key
-- [ ] T24 Docs and verification
+- [x] T21 `ImportKeyEntry`, list store, migration
+- [x] T22 Move callers onto the list
+- [x] T23 Settings sections and Add My Key
+- [x] T24 Docs and verification (code and docs; list cases still to run in the manual matrix)
 
 **Estimated total:** 7 Low, 11 Medium, 1 High, plus T0. That's about 25–35 focused hours, a bit above the PRD's 4–4.5 days because it includes the move to `ImportKeyStore` and the security pass.

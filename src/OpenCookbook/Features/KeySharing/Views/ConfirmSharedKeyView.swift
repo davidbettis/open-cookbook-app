@@ -75,10 +75,10 @@ struct ConfirmSharedKeyView: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
 
-            if viewModel.replacesExistingKey && viewModel.state != .saved {
-                Label("This will replace your current API key.", systemImage: "exclamationmark.triangle.fill")
+            if let note = viewModel.selectionNote {
+                Label(note, systemImage: "arrow.triangle.swap")
                     .font(.callout)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(.secondary)
             }
         }
         .padding()
@@ -90,7 +90,7 @@ struct ConfirmSharedKeyView: View {
     /// so `finish()` always runs (it updates the "shared by" record and tells the
     /// presenter the flow is over).
     private var mustFinishWithDone: Bool {
-        viewModel.state == .saved || viewModel.state == .alreadyInstalled
+        viewModel.state == .saved || viewModel.state == .alreadyAdded
     }
 
     private func startConfirm() {
@@ -98,7 +98,7 @@ struct ConfirmSharedKeyView: View {
     }
 
     private func finish() {
-        viewModel.finishAlreadyInstalled()
+        viewModel.finishAlreadyAdded()
         onFinished()
         dismiss()
     }
@@ -122,8 +122,8 @@ private struct ConfirmSharedKeyActions: View {
                 Label("Recipe import is ready.", systemImage: "checkmark.circle.fill")
                     .foregroundStyle(.green)
                 primaryButton("Done", action: onDone)
-            case .alreadyInstalled:
-                Label("This key is already set up.", systemImage: "checkmark.circle")
+            case .alreadyAdded:
+                Label("This key is already in your list. Imports will use it.", systemImage: "checkmark.circle")
                     .foregroundStyle(.secondary)
                 primaryButton("Done", action: onDone)
             case .failed(let message):
@@ -149,7 +149,7 @@ private struct ConfirmSharedKeyActions: View {
 #Preview("New key") {
     ConfirmSharedKeyView(viewModel: ConfirmSharedKeyViewModel(
         payload: PreviewKeys.payload(),
-        store: PreviewImportKeyStore(),
+        store: ImportKeyStore.inMemory(),
         verifier: PreviewKeys.slowSuccess
     ))
     .environment(SharedKeyCoordinator())
@@ -158,7 +158,7 @@ private struct ConfirmSharedKeyActions: View {
 #Preview("Replace, then fail") {
     ConfirmSharedKeyView(viewModel: ConfirmSharedKeyViewModel(
         payload: PreviewKeys.payload(),
-        store: PreviewImportKeyStore(key: PreviewKeys.own),
+        store: ImportKeyStore.inMemory([(PreviewKeys.own, .own)]),
         verifier: PreviewKeys.revoked
     ))
     .environment(SharedKeyCoordinator())
@@ -167,7 +167,7 @@ private struct ConfirmSharedKeyActions: View {
 #Preview("No name") {
     ConfirmSharedKeyView(viewModel: ConfirmSharedKeyViewModel(
         payload: PreviewKeys.payload(from: nil),
-        store: PreviewImportKeyStore(),
+        store: ImportKeyStore.inMemory(),
         verifier: PreviewKeys.slowSuccess
     ))
     .environment(SharedKeyCoordinator())
@@ -176,7 +176,7 @@ private struct ConfirmSharedKeyActions: View {
 #Preview("Already set up") {
     ConfirmSharedKeyView(viewModel: ConfirmSharedKeyViewModel(
         payload: PreviewKeys.payload(),
-        store: PreviewImportKeyStore(key: PreviewKeys.shared, sharedFrom: .some("David"))
+        store: ImportKeyStore.inMemory([(PreviewKeys.shared, .shared(from: "David"))])
     ))
     .environment(SharedKeyCoordinator())
 }

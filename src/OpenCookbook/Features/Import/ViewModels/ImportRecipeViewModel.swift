@@ -73,10 +73,18 @@ class ImportRecipeViewModel {
         }
     }
 
+    /// A key is selected for imports.
     var hasAPIKey: Bool {
-        guard let key = try? keyStore.readKey() else { return false }
-        return !key.isEmpty
+        keyStore.selectedEntry() != nil
     }
+
+    /// Why import can't run, for the setup prompt and the error state.
+    var missingKeyMessage: String {
+        keyStore.entries().isEmpty ? Self.noKeyMessage : Self.noSelectedKeyMessage
+    }
+
+    static let noKeyMessage = "No API key configured. Add your key in Settings."
+    static let noSelectedKeyMessage = "No key is selected for imports. Choose a key in Settings."
 
     #if canImport(UIKit)
     func addImage(_ image: UIImage) {
@@ -151,8 +159,8 @@ class ImportRecipeViewModel {
         extract: (AnthropicAPIService, String, AnthropicAPIService.ClaudeModel) async throws -> String
     ) async {
         do {
-            guard let apiKey = try keyStore.readKey(), !apiKey.isEmpty else {
-                state = .error("No API key configured. Add your key in Settings.")
+            guard let apiKey = try keyStore.readSelectedKey(), !apiKey.isEmpty else {
+                state = .error(missingKeyMessage)
                 return
             }
             let model = AnthropicAPIService.ClaudeModel(rawValue: claudeModelRawValue) ?? .sonnet
@@ -182,7 +190,7 @@ class ImportRecipeViewModel {
             state = .success(markdown)
         } catch let error as AnthropicAPIService.APIError {
             logger.error("API error: \(error.errorDescription ?? "unknown")")
-            state = .error(SharedKeyMessages.importFailureText(error, status: keyStore.sharedKeyStatus()))
+            state = .error(SharedKeyMessages.importFailureText(error, source: keyStore.selectedEntry()?.source))
         } catch {
             logger.error("Import failed: \(error.localizedDescription)")
             state = .error("Could not extract a recipe from \(failureContext). \(fallbackHint)")

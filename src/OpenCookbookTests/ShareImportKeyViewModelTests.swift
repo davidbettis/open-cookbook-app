@@ -33,7 +33,7 @@ struct ShareImportKeyViewModelTests {
     }
 
     func makeViewModel(
-        store: FakeImportKeyStore,
+        store: ImportKeyStore,
         spy: Spy,
         verifier: @escaping KeyVerifier
     ) throws -> ShareImportKeyViewModel {
@@ -46,10 +46,10 @@ struct ShareImportKeyViewModelTests {
     }
 
     /// A view model whose app key is `ownKey` and whose verifier always succeeds.
-    func makeViewModel(store: FakeImportKeyStore? = nil, spy: Spy? = nil) throws -> ShareImportKeyViewModel {
+    func makeViewModel(store: ImportKeyStore? = nil, spy: Spy? = nil) throws -> ShareImportKeyViewModel {
         let spy = spy ?? Spy()
         return try makeViewModel(
-            store: store ?? FakeImportKeyStore(key: Self.ownKey),
+            store: store ?? ImportKeyStore.inMemory([(Self.ownKey, .own)]),
             spy: spy,
             verifier: { _ in spy.verifyCalls += 1 }
         )
@@ -139,6 +139,20 @@ struct ShareImportKeyViewModelTests {
         #expect(vm.state == .editing)
     }
 
+    @Test("Sharing a key that's in the list but not selected still asks first")
+    func sharingUnselectedListedKeyAsks() async throws {
+        defer { cleanUp() }
+        let spy = Spy()
+        let store = ImportKeyStore.inMemory([(Self.workspaceKey, .own), (Self.ownKey, .own)])
+        let vm = try makeViewModel(store: store, spy: spy)
+        vm.keyInput = Self.workspaceKey
+
+        await vm.createCode()
+
+        #expect(vm.showOwnKeyConfirmation)
+        #expect(spy.verifyCalls == 0)
+    }
+
     @Test("Confirming the own-key warning continues")
     func ownKeyConfirmed() async throws {
         defer { cleanUp() }
@@ -162,7 +176,7 @@ struct ShareImportKeyViewModelTests {
     func verifyFailure(error: APIError, message: String) async throws {
         defer { cleanUp() }
         let vm = try makeViewModel(
-            store: FakeImportKeyStore(key: Self.ownKey),
+            store: ImportKeyStore.inMemory([(Self.ownKey, .own)]),
             spy: Spy(),
             verifier: { _ throws(APIError) in throw error }
         )
@@ -203,7 +217,7 @@ struct ShareImportKeyViewModelTests {
         defer { cleanUp() }
         let (gate, continuation) = AsyncStream<Void>.makeStream()
         let vm = try makeViewModel(
-            store: FakeImportKeyStore(key: Self.ownKey),
+            store: ImportKeyStore.inMemory([(Self.ownKey, .own)]),
             spy: Spy(),
             verifier: { _ in for await _ in gate { break } }
         )
@@ -228,7 +242,7 @@ struct ShareImportKeyViewModelTests {
         let (firstGate, releaseFirst) = AsyncStream<Void>.makeStream()
         let (secondGate, releaseSecond) = AsyncStream<Void>.makeStream()
         let vm = try makeViewModel(
-            store: FakeImportKeyStore(key: Self.ownKey),
+            store: ImportKeyStore.inMemory([(Self.ownKey, .own)]),
             spy: Spy(),
             verifier: { key throws(APIError) in
                 if key == firstKey {
@@ -304,13 +318,16 @@ struct ShareImportKeyViewModelTests {
     @Test("The shared key is never saved to the store")
     func neverStoresSharedKey() async throws {
         defer { cleanUp() }
-        let store = FakeImportKeyStore(key: Self.ownKey)
+        let secrets = InMemorySecretStorage()
+        let store = ImportKeyStore.inMemory([(Self.ownKey, .own)], secrets: secrets)
+        let writesBefore = secrets.writeCount
         let vm = try makeViewModel(store: store)
         vm.keyInput = Self.workspaceKey
         await vm.createCode()
         vm.clear()
 
-        #expect(store.writeCount == 0)
-        #expect(store.key == Self.ownKey)
+        #expect(secrets.writeCount == writesBefore)
+        #expect(store.entries().count == 1)
+        #expect(try store.readSelectedKey() == Self.ownKey)
     }
 }

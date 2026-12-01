@@ -19,29 +19,29 @@ struct SharedKeyMessagesTests {
 
     @Test("Import failures for a key that isn't shared use the default text")
     func importNotShared() {
-        #expect(SharedKeyMessages.importFailure(.invalidAPIKey, status: .notShared) == nil)
-        #expect(SharedKeyMessages.importFailure(Self.limit, status: .notShared) == nil)
+        #expect(SharedKeyMessages.importFailure(.invalidAPIKey, source: .own) == nil)
+        #expect(SharedKeyMessages.importFailure(Self.limit, source: .own) == nil)
     }
 
     @Test("Import failures unrelated to the key use the default text")
     func importUnrelatedError() {
-        #expect(SharedKeyMessages.importFailure(.rateLimited, status: .shared(from: "David")) == nil)
-        #expect(SharedKeyMessages.importFailure(.notARecipe, status: .shared(from: "David")) == nil)
+        #expect(SharedKeyMessages.importFailure(.rateLimited, source: .shared(from: "David")) == nil)
+        #expect(SharedKeyMessages.importFailure(.notARecipe, source: .shared(from: "David")) == nil)
     }
 
     @Test("Revoked shared key names the sharer")
     func importRevoked() {
-        #expect(SharedKeyMessages.importFailure(.invalidAPIKey, status: .shared(from: "David"))
+        #expect(SharedKeyMessages.importFailure(.invalidAPIKey, source: .shared(from: "David"))
             == "The key shared by David no longer works. Ask them for a new code.")
-        #expect(SharedKeyMessages.importFailure(.invalidAPIKey, status: .shared(from: nil))
+        #expect(SharedKeyMessages.importFailure(.invalidAPIKey, source: .shared(from: nil))
             == "The shared key no longer works. Ask the person who shared it for a new code.")
     }
 
     @Test("Shared key over its limit names the sharer")
     func importLimit() {
-        #expect(SharedKeyMessages.importFailure(Self.limit, status: .shared(from: "David"))
+        #expect(SharedKeyMessages.importFailure(Self.limit, source: .shared(from: "David"))
             == "David's shared key has reached its spending limit for now. Ask them to raise it, or try again later.")
-        #expect(SharedKeyMessages.importFailure(Self.limit, status: .shared(from: nil))
+        #expect(SharedKeyMessages.importFailure(Self.limit, source: .shared(from: nil))
             == "The shared key has reached its spending limit for now. Ask the person who shared it to raise it, or try again later.")
     }
 
@@ -49,23 +49,23 @@ struct SharedKeyMessagesTests {
 
     @Test("Shared invalid key shows the sharer message")
     func importTextSharedInvalid() {
-        #expect(SharedKeyMessages.importFailureText(.invalidAPIKey, status: .shared(from: "David"))
+        #expect(SharedKeyMessages.importFailureText(.invalidAPIKey, source: .shared(from: "David"))
             == "The key shared by David no longer works. Ask them for a new code.")
     }
 
     @Test("Shared key over its limit shows the sharer limit message")
     func importTextSharedLimit() {
-        #expect(SharedKeyMessages.importFailureText(Self.limit, status: .shared(from: "David"))
+        #expect(SharedKeyMessages.importFailureText(Self.limit, source: .shared(from: "David"))
             == "David's shared key has reached its spending limit for now. Ask them to raise it, or try again later.")
     }
 
     @Test("A key that isn't shared keeps the existing messages")
     func importTextNotShared() {
-        #expect(SharedKeyMessages.importFailureText(.invalidAPIKey, status: .notShared)
+        #expect(SharedKeyMessages.importFailureText(.invalidAPIKey, source: .own)
             == APIError.invalidAPIKey.errorDescription)
-        #expect(SharedKeyMessages.importFailureText(Self.limit, status: .notShared)
+        #expect(SharedKeyMessages.importFailureText(Self.limit, source: .own)
             == Self.limit.errorDescription)
-        #expect(SharedKeyMessages.importFailureText(.rateLimited, status: .shared(from: "David"))
+        #expect(SharedKeyMessages.importFailureText(.rateLimited, source: .shared(from: "David"))
             == APIError.rateLimited.errorDescription)
     }
 

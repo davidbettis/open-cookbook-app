@@ -2,43 +2,59 @@
 //  PreviewImportKeyStore.swift
 //  OpenCookbook
 //
-//  In-memory key store and fake verifiers for SwiftUI previews
+//  In-memory key storage and fake verifiers for SwiftUI previews and tests
 //
 
 #if DEBUG
 import Foundation
 
-/// Keeps keys in memory so previews never touch the real Keychain.
+/// Keeps secrets in memory, for previews and tests.
 @MainActor
-final class PreviewImportKeyStore: ImportKeyStoring {
-    private var key: String?
-    private var sharedFrom: String??
+final class InMemorySecretStorage: SecretStorage {
+    var items: [String: String] = [:]
+    /// When set, every write throws this error.
+    var writeError: KeychainService.KeychainError?
+    private(set) var writeCount = 0
 
-    init(key: String? = nil, sharedFrom: String?? = nil) {
-        self.key = key
-        self.sharedFrom = sharedFrom
+    func read(account: String) throws(KeychainService.KeychainError) -> String? {
+        items[account]
     }
 
-    func readKey() throws(KeychainService.KeychainError) -> String? { key }
-
-    func saveKey(_ key: String) throws(KeychainService.KeychainError) {
-        self.key = key
-        sharedFrom = nil
+    func save(account: String, value: String) throws(KeychainService.KeychainError) {
+        if let writeError { throw writeError }
+        writeCount += 1
+        items[account] = value
     }
 
-    func saveSharedKey(_ key: String, from: String?) throws(KeychainService.KeychainError) {
-        self.key = key
-        sharedFrom = .some(from)
+    func delete(account: String) throws(KeychainService.KeychainError) {
+        if let writeError { throw writeError }
+        writeCount += 1
+        items[account] = nil
     }
+}
 
-    func deleteKey() throws(KeychainService.KeychainError) {
-        key = nil
-        sharedFrom = nil
-    }
+/// Keeps defaults in memory, for previews and tests.
+final class InMemoryDefaults: DataDefaults, @unchecked Sendable {
+    var values: [String: Any] = [:]
 
-    func sharedKeyStatus() -> SharedKeyStatus {
-        guard key != nil, case .some(let from) = sharedFrom else { return .notShared }
-        return .shared(from: from)
+    func data(forKey defaultName: String) -> Data? { values[defaultName] as? Data }
+    func set(_ value: Any?, forKey defaultName: String) { values[defaultName] = value }
+    func removeObject(forKey defaultName: String) { values[defaultName] = nil }
+}
+
+extension ImportKeyStore {
+    /// A store kept entirely in memory. The keys are added in order and the last one is selected.
+    static func inMemory(
+        _ keys: [(key: String, source: ImportKeyEntry.Source)] = [],
+        secrets: InMemorySecretStorage = InMemorySecretStorage(),
+        defaults: InMemoryDefaults = InMemoryDefaults()
+    ) -> ImportKeyStore {
+        let store = ImportKeyStore(secrets: secrets, defaults: defaults)
+        for (key, source) in keys {
+            // In-memory writes only fail when a test sets writeError, which it does afterwards.
+            _ = try? store.add(key, source: source)
+        }
+        return store
     }
 }
 

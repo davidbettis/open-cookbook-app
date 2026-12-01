@@ -99,7 +99,7 @@ final class ShareImportKeyViewModel {
     /// Checks the key and makes the code. Asks first if this is the app's own key.
     func createCode() async {
         guard let key = normalizedKey, state != .verifying else { return }
-        if key == (try? store.readKey()) ?? nil {
+        if store.entry(matching: key) != nil {
             showOwnKeyConfirmation = true
             return
         }

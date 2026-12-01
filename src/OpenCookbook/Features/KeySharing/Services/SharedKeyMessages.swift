@@ -15,11 +15,11 @@ enum SharedKeyMessages {
 
     static let networkFailure = "Couldn't reach Claude to check the key. Check your connection and try again."
 
-    /// Text for an import or Settings verify failure.
+    /// Text for an import failure with the selected key.
     /// Returns nil when the key isn't shared or the error isn't about the key,
     /// meaning the caller should use `error.errorDescription`.
-    static func importFailure(_ error: APIError, status: SharedKeyStatus) -> String? {
-        guard case .shared(let from) = status else { return nil }
+    static func importFailure(_ error: APIError, source: ImportKeyEntry.Source?) -> String? {
+        guard case .shared(let from) = source else { return nil }
 
         switch error {
         case .invalidAPIKey:
@@ -37,10 +37,10 @@ enum SharedKeyMessages {
         }
     }
 
-    /// The full text to show for an import or Settings verify failure: the
-    /// sharer-aware message when one applies, otherwise the error's own text.
-    static func importFailureText(_ error: APIError, status: SharedKeyStatus) -> String {
-        importFailure(error, status: status) ?? error.errorDescription ?? "An unknown error occurred."
+    /// The full text to show for an import failure: the sharer-aware message
+    /// when one applies, otherwise the error's own text.
+    static func importFailureText(_ error: APIError, source: ImportKeyEntry.Source?) -> String {
+        importFailure(error, source: source) ?? error.errorDescription ?? "An unknown error occurred."
     }
 
     /// Text for a failed check when a recipient confirms a shared key.
@@ -51,6 +51,20 @@ enum SharedKeyMessages {
             return "This key isn't valid anymore. Ask \(sharer) for a new code."
         case .usageLimitReached:
             return "This key has reached its spending limit. Ask \(sharer) to raise it."
+        case .networkError:
+            return networkFailure
+        default:
+            return error.errorDescription ?? "Couldn't check this key. Try again."
+        }
+    }
+
+    /// Text for a failed check when the person adds a key of their own.
+    static func addOwnKeyFailure(_ error: APIError) -> String {
+        switch error {
+        case .invalidAPIKey:
+            return "Claude rejected this key. Make sure you copied the whole key from the Console."
+        case .usageLimitReached:
+            return "This key has reached its spending limit. Raise it in the Claude Console, or use another key."
         case .networkError:
             return networkFailure
         default:
