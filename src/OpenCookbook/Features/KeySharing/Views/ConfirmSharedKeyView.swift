@@ -51,14 +51,14 @@ struct ConfirmSharedKeyView: View {
             .navigationTitle("Shared Key")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if viewModel.state != .saved {
+                if !mustFinishWithDone {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel") { dismiss() }
                     }
                 }
             }
         }
-        .interactiveDismissDisabled(viewModel.isVerifying)
+        .interactiveDismissDisabled(viewModel.isVerifying || mustFinishWithDone)
         .onAppear {
             viewModel.onKeyChanged = { [coordinator] in coordinator.keyDidChange() }
         }
@@ -84,6 +84,13 @@ struct ConfirmSharedKeyView: View {
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    /// Once the key is saved or found already set up, Done is the only way out,
+    /// so `finish()` always runs (it updates the "shared by" record and tells the
+    /// presenter the flow is over).
+    private var mustFinishWithDone: Bool {
+        viewModel.state == .saved || viewModel.state == .alreadyInstalled
     }
 
     private func startConfirm() {

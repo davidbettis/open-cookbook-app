@@ -83,7 +83,10 @@ struct AddSharedKeyView: View {
     private var scanSection: some View {
         Section {
             if viewModel.isScanning {
-                QRScannerView { viewModel.handleScanned($0) }
+                QRScannerView(
+                    onScan: { viewModel.handleScanned($0) },
+                    onStartFailure: { viewModel.scannerFailedToStart() }
+                )
                     .frame(height: 320)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                     .listRowInsets(EdgeInsets())

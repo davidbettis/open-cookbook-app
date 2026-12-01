@@ -135,7 +135,8 @@ final class ShareImportKeyViewModel {
             try await verifier(key)
         } catch {
             // Editing the key or closing the screen during the check abandons it.
-            guard state == .verifying, !Task.isCancelled else { return }
+            // A newer check for a different key may be running: drop this result.
+            guard state == .verifying, !Task.isCancelled, normalizedKey == key else { return }
             state = .failed(SharedKeyMessages.ownerVerifyFailure(error))
             return
         }

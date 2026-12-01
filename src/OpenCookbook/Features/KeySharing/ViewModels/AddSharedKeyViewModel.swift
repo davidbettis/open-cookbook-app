@@ -99,6 +99,12 @@ final class AddSharedKeyViewModel {
         scanHint = nil
     }
 
+    /// The camera was available but wouldn't start: show why instead of a blank viewfinder.
+    func scannerFailedToStart() {
+        stopScanning()
+        error = .cameraUnavailable
+    }
+
     /// Handles text the live scanner read from a QR code.
     func handleScanned(_ text: String) {
         do {

@@ -16,6 +16,8 @@ struct SettingsView: View {
     @AppStorage("claudeModel") private var claudeModelRawValue: String = AnthropicAPIService.ClaudeModel.sonnet.rawValue
     private let keyStore: any ImportKeyStoring = ImportKeyStore()
     @State private var apiKey: String = ""
+    /// The key as last loaded or saved, to tell whether the field has unsaved edits.
+    @State private var storedAPIKey: String = ""
     @State private var isVerifyingKey = false
     @State private var keyVerified = false
     @State private var showKeyError = false
@@ -159,7 +161,9 @@ struct SettingsView: View {
             }
             .onAppear { loadAPIKey() }
             .onChange(of: sharedKeyCoordinator.keyRevision) { _, _ in
-                // A shared key was added or removed elsewhere; show what's stored now
+                // A shared key was added or removed elsewhere; show what's stored now,
+                // unless the field holds a key the person typed and hasn't saved yet.
+                guard apiKey == storedAPIKey else { return }
                 loadAPIKey()
                 keyVerified = false
             }
@@ -262,6 +266,7 @@ struct SettingsView: View {
     private func loadAPIKey() {
         // Reset to empty when no key is stored, so the field never shows a stale key
         apiKey = (try? keyStore.readKey()) ?? ""
+        storedAPIKey = apiKey
     }
 
     private func saveAPIKey() {
@@ -274,6 +279,7 @@ struct SettingsView: View {
             } else {
                 try keyStore.saveKey(apiKey)
             }
+            storedAPIKey = apiKey
             sharedKeyCoordinator.keyDidChange()
         } catch {
             keyErrorMessage = error.localizedDescription

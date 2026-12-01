@@ -287,6 +287,9 @@ class AnthropicAPIService {
             return .rateLimited
         case 400 where isUsageLimitMessage(message):
             return .usageLimitReached(message: message)
+        case 402:
+            // billing_error: the account can't be charged (for example, out of credit).
+            return .usageLimitReached(message: message)
         default:
             return .invalidResponse(statusCode: statusCode, message: message)
         }

@@ -152,6 +152,12 @@ struct AnthropicAPIServiceTests {
         #expect(error == .usageLimitReached(message: ""))
     }
 
+    @Test("402 billing errors map to usageLimitReached")
+    func mapBillingError() {
+        let error = AnthropicAPIService.mapError(statusCode: 402, message: "Your account has insufficient credit.")
+        #expect(error == .usageLimitReached(message: ""))
+    }
+
     @Test("Other errors keep their status", arguments: [
         (400, "messages: field required"),
         (403, "You have reached your specified workspace API usage limits."),

@@ -220,6 +220,46 @@ struct ShareImportKeyViewModelTests {
         #expect(vm.qrImage == nil)
     }
 
+    @Test("A failed check for an earlier key doesn't block the current one")
+    func staleFailureIgnored() async throws {
+        defer { cleanUp() }
+        let firstKey = Self.workspaceKey
+        let secondKey = APIKeyFormatTests.fakeKey(suffix: "NEW2")
+        let (firstGate, releaseFirst) = AsyncStream<Void>.makeStream()
+        let (secondGate, releaseSecond) = AsyncStream<Void>.makeStream()
+        let vm = try makeViewModel(
+            store: FakeImportKeyStore(key: Self.ownKey),
+            spy: Spy(),
+            verifier: { key throws(APIError) in
+                if key == firstKey {
+                    for await _ in firstGate { break }
+                    throw .invalidAPIKey
+                }
+                for await _ in secondGate { break }
+            }
+        )
+
+        vm.keyInput = firstKey
+        let first = Task { await vm.createCode() }
+        while vm.state != .verifying { await Task.yield() }
+
+        vm.keyInput = secondKey
+        let second = Task { await vm.createCode() }
+        while vm.state != .verifying { await Task.yield() }
+
+        releaseFirst.yield()
+        await first.value
+        #expect(vm.state == .verifying)
+
+        releaseSecond.yield()
+        await second.value
+        releaseFirst.finish()
+        releaseSecond.finish()
+
+        #expect(vm.readyPayload?.key == secondKey)
+        #expect(vm.qrImage != nil)
+    }
+
     // MARK: - Copy and clear
 
     @Test("Copy Link copies the share link")

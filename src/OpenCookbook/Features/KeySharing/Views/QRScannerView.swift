@@ -11,6 +11,8 @@ import VisionKit
 struct QRScannerView: UIViewControllerRepresentable {
     /// Called with the text of each QR code that comes into view.
     let onScan: @MainActor (String) -> Void
+    /// Called if the camera can't start, for example because another app is using it.
+    var onStartFailure: @MainActor () -> Void = {}
 
     func makeUIViewController(context: Context) -> DataScannerViewController {
         let scanner = DataScannerViewController(
@@ -28,8 +30,12 @@ struct QRScannerView: UIViewControllerRepresentable {
         context.coordinator.onScan = onScan
         guard !scanner.isScanning else { return }
         // Start once the scanner is in the view hierarchy.
-        Task { @MainActor in
-            try? scanner.startScanning()
+        Task { @MainActor [onStartFailure] in
+            do {
+                try scanner.startScanning()
+            } catch {
+                onStartFailure()
+            }
         }
     }
 

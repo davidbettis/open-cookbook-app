@@ -90,6 +90,17 @@ struct AddSharedKeyViewModelTests {
         #expect(vm.scanHint != nil)
     }
 
+    @Test("A camera that won't start stops scanning and says so")
+    func scannerFailedToStart() async {
+        let vm = AddSharedKeyViewModel(canScanLive: true, cameraAccess: .granted)
+        await vm.startScanning()
+
+        vm.scannerFailedToStart()
+
+        #expect(!vm.isScanning)
+        #expect(vm.error == .cameraUnavailable)
+    }
+
     @Test("Scanning isn't offered where the camera can't scan")
     func cannotScan() async {
         let vm = AddSharedKeyViewModel(canScanLive: false)
