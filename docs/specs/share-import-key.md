@@ -4,7 +4,7 @@
 **Priority**: P0 (Features 1, 2, 4, 5), P1 (Features 3, 6)
 **PRD Reference**: [docs/features/share-import-key.md](../features/share-import-key.md), sections 5–7
 **Author**: Claude Code
-**Last Updated**: 2026-11-29
+**Last Updated**: 2026-12-01
 
 ## Overview
 
@@ -98,6 +98,42 @@ There's no backend, nothing secret is compiled into the binary, and the only net
 
   When the status is `.notShared`, the existing messages are kept, and `usageLimitReached` shows its own generic message.
 - [ ] AC-6.5: When the key changes (`coordinator.keyRevision`), `SettingsView` reloads its key field, so the field never shows a stale key after a shared key is added or removed.
+
+### Feature 7: Key list (added 2026-12-01)
+
+Open Cookbook keeps a list of Claude keys and uses the selected one for imports. This replaces the single `anthropic-api-key` item. A shared key no longer overwrites the person's own key.
+
+- [ ] AC-7.1: The list can hold any number of the person's own keys and shared keys. The same key (same fingerprint) is never listed twice.
+- [ ] AC-7.2: Exactly one key is selected, or none. Imports, `hasAPIKey`, and sharer-aware errors all use the selected key.
+- [ ] AC-7.3: Adding a key (own or shared) verifies it first, then adds it and selects it.
+- [ ] AC-7.4: Adding a shared key that's already in the list updates who shared it and selects it. The confirmation sheet's "already set up" state says so.
+- [ ] AC-7.5: Removing the selected key selects the newest remaining **own** key, or none. A shared key is never selected automatically, so nobody's account is billed without the person choosing it. Imports never fall back to another key on failure.
+- [ ] AC-7.6: Settings shows a **Claude Keys** section: one row per key (`My Key` or `Shared by {from}`, plus the masked key), a checkmark on the selected key, tap to select, and swipe or context menu to remove (with a confirmation). Below the rows: **Add My Key…**, **Add Shared Key…**, and **Review Shared Key…** while a link is pending. **Share an Import Key…** moves to its own **Share Access** section. Keys are never shown unmasked in Settings.
+- [ ] AC-7.7: **Add My Key…** opens a screen with a secure field. **Add Key** verifies the key with Anthropic before saving it and shows the existing error messages on failure.
+- [ ] AC-7.8: Migration runs once, on the first read of the list. If the legacy `anthropic-api-key` item exists, it becomes a list entry (shared if the legacy `sharedKeyRecord` fingerprint matches, otherwise own) and is selected. Then the legacy item and record are deleted. Running it again does nothing.
+- [ ] AC-7.9: With keys in the list but none selected, Import says "Choose a key in Settings." With no keys, it keeps today's "Add your key in Settings" message.
+- [ ] AC-7.10: The owner's "you're sharing the key this app uses" warning appears when the key typed into Share an Import Key matches any key in the list.
+
+#### Storage
+
+```swift
+struct ImportKeyEntry: Codable, Identifiable, Equatable, Sendable {
+    enum Source: Codable, Equatable, Sendable { case own, shared(from: String?) }
+    let id: UUID
+    var source: Source
+    let fingerprint: String      // SHA-256 hex, as before
+    let maskedKey: String        // "sk-ant-…abcd", for display without a Keychain read
+    let addedAt: Date
+}
+```
+
+- **Keychain:** one item per entry, account `import-key.<uuid>`, in the existing `com.opencookbook.api-keys` service.
+- **UserDefaults:** `importKeys` (JSON array of `ImportKeyEntry`) and `selectedImportKeyID`. Neither holds a secret.
+- **Add:** write the Keychain item first, then the list. If the app stops between the two, an unlisted Keychain item can be left behind but is never used. Adding also cleans up unlisted items.
+- **Remove:** update the list first, then delete the Keychain item. A failed delete leaves an unlisted item, never a listed entry without a key.
+- **Read:** an entry whose Keychain item is missing is dropped from the list.
+
+`ImportKeyStoring` becomes `entries()`, `selectedEntry()`, `readSelectedKey()`, `readKey(id:)`, `add(_:source:) -> ImportKeyEntry`, `select(id:)`, `remove(id:)`, and `entry(matching:)`. `SharedKeyStatus` is replaced by `ImportKeyEntry.Source`.
 
 ## Technical Design
 

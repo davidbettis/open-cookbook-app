@@ -189,7 +189,7 @@ The payload contains no model choice, expiry, or other settings. Spend limits an
 | Deployment target | iOS 17.6 (app target). All APIs used are available there: `DataScannerViewController` (iOS 16+), `CIQRCodeGenerator`, `VNDetectBarcodesRequest`, `ShareLink`, `PhotosPicker`. |
 | Scanner UI | SwiftUI has no QR scanner, so wrapping `DataScannerViewController` in `UIViewControllerRepresentable` is justified under the "no UIKit when SwiftUI suffices" rule. Its availability depends on hardware (A12+ with a camera) and is checked at runtime. |
 | Mac | Runs as "Designed for iPad". Use `ProcessInfo.processInfo.isiOSAppOnMac`, never `#if os(macOS)`. Don't assume the live scanner works on Mac. |
-| Key storage | Reuse `KeychainService` and the existing `anthropic-api-key` item. Only one key per device; no multi-key profiles. |
+| Key storage | A list of keys (revised 2026-12-01; this replaced the original one-key rule). Each key is its own `KeychainService` item, and imports use the one the person selects. Adding a shared key adds to the list and never replaces the person's own key. The existing `anthropic-api-key` item moves into the list on first launch. See Feature 7 in the spec. |
 | Verification | Reuse `AnthropicAPIService.verifyAPIKey` (a one-token Haiku request). |
 | URL handling | `OpenCookbookApp.handleIncomingURL` currently treats every URL as a recipe file. It needs to check the scheme first. |
 | Info.plist / build settings | Add `CFBundleURLTypes` for `opencookbook`. Update `NSCameraUsageDescription` (set through `INFOPLIST_KEY_` in the project file). |

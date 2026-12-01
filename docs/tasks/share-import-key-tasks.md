@@ -560,6 +560,24 @@ Use `FakeImportKeyStore`, a fake verifier, and a suite `UserDefaults`.
 
 ---
 
+## Phase 6: Key List (added 2026-12-01)
+
+The single-key design is replaced by a list of keys (spec Feature 7). Done in this PR so `opencookbook://` links never ship with "replace your key" behavior.
+
+### Task 21: `ImportKeyEntry`, list-based `ImportKeyStore`, migration
+**Complexity**: Medium. Store, fakes, and `ImportKeyStoreTests` rewritten: add/select/remove rules (AC-7.1–7.5), migration from the legacy item (AC-7.8), crash-order safety.
+
+### Task 22: Move callers onto the list
+**Complexity**: Medium. `ImportRecipeViewModel` (selected key, AC-7.9), `SharedKeyMessages` (takes `Source`), `ConfirmSharedKeyViewModel` (add, and "already added" updates the sharer and selects it), `ShareImportKeyViewModel` (AC-7.10), and their tests.
+
+### Task 23: Settings **Claude Keys** and **Share Access** sections, **Add My Key** screen
+**Complexity**: Medium. AC-7.6 and AC-7.7. Removes the API key field and **Verify Key** from Settings.
+
+### Task 24: Docs and verification
+**Complexity**: Low. Privacy policy wording, release notes, full unit suite, and add list cases to the manual matrix (migration from an existing install, switching keys, removing the selected key).
+
+---
+
 ## Progress Checklist
 
 - [x] T0 Record spend-limit error (2026-11-30: HTTP 400, "workspace API usage limits"; limit takes effect within about 1 minute)
@@ -592,5 +610,10 @@ Use `FakeImportKeyStore`, a fake verifier, and a suite `UserDefaults`.
   - [ ] Manual matrix on iPhone, iPad, Mac (includes T17's link checks)
   - [x] 2026-12-01 `/code-review` on the branch diff. Fixed: a stale failed check overrode a newer key's check; HTTP 402 not mapped to `.usageLimitReached`; Cancel or swipe on an already-set-up or saved key skipped `finish()`; camera start failures were silent; a `keyRevision` change overwrote unsaved typing in Settings; a committed editor swap file.
     Left for now: the root sheet while another sheet is open (Open Question 3, check on device); view models rebuilt on parent refresh (one Keychain read each time); `ShareImportKeyView` is about 120 lines
+
+- [ ] T21 `ImportKeyEntry`, list store, migration
+- [ ] T22 Move callers onto the list
+- [ ] T23 Settings sections and Add My Key
+- [ ] T24 Docs and verification
 
 **Estimated total:** 7 Low, 11 Medium, 1 High, plus T0. That's about 25–35 focused hours, a bit above the PRD's 4–4.5 days because it includes the move to `ImportKeyStore` and the security pass.
