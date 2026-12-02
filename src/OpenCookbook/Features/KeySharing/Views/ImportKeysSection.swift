@@ -31,8 +31,12 @@ struct ImportKeysSection: View {
                 ) {
                     select(entry)
                 }
+                // Not role: .destructive. In a List, that role removes the row at
+                // once, before the confirmation; removing the key afterwards then
+                // deletes the row a second time and crashes the list.
                 .swipeActions {
-                    Button("Remove", role: .destructive) { entryToRemove = entry }
+                    Button("Remove") { entryToRemove = entry }
+                        .tint(.red)
                 }
                 .contextMenu {
                     if entry.id != selectedID {
@@ -40,23 +44,27 @@ struct ImportKeysSection: View {
                     }
                     Button("Remove Key", systemImage: "trash", role: .destructive) { entryToRemove = entry }
                 }
+                // On the row, not the Section: modifiers on a Section apply to every
+                // row in it, which presented the dialog once per row.
+                .modifier(RemoveKeyConfirmation(
+                    entry: entry,
+                    pending: $entryToRemove,
+                    message: ImportKeysText.removeMessage(for: entry, entries: entries, selectedID: selectedID),
+                    onRemove: remove
+                ))
             }
 
+            // Reload hooks sit on this row, which is always present, for the same reason.
             NavigationLink(value: SettingsRoute.addOwnKey) {
                 Label("Add My Key…", systemImage: "plus")
             }
+            .onAppear(perform: reload)
+            .onChange(of: coordinator.keyRevision) { _, _ in reload() }
         } header: {
             Text("Claude Keys")
         } footer: {
             Text(ImportKeysText.footer(entries: entries, selectedID: selectedID))
         }
-        .onAppear(perform: reload)
-        .onChange(of: coordinator.keyRevision) { _, _ in reload() }
-        .modifier(RemoveKeyConfirmation(
-            entry: $entryToRemove,
-            message: { ImportKeysText.removeMessage(for: $0, entries: entries, selectedID: selectedID) },
-            onRemove: remove
-        ))
     }
 
     private var addedLabels: [UUID: String] {
@@ -80,26 +88,27 @@ struct ImportKeysSection: View {
     }
 }
 
-/// Asks before removing a key, naming it by its masked value.
+/// Asks before removing this row's key, naming it by its masked value.
+/// Presents only while `pending` is this entry.
 private struct RemoveKeyConfirmation: ViewModifier {
-    @Binding var entry: ImportKeyEntry?
-    let message: (ImportKeyEntry) -> String
+    let entry: ImportKeyEntry
+    @Binding var pending: ImportKeyEntry?
+    let message: String
     let onRemove: (ImportKeyEntry) -> Void
 
     func body(content: Content) -> some View {
         content.confirmationDialog(
-            entry.map { "Remove \($0.displayName) (\($0.maskedKey))?" } ?? "Remove Key?",
+            "Remove \(entry.displayName) (\(entry.maskedKey))?",
             isPresented: Binding(
-                get: { entry != nil },
-                set: { if !$0 { entry = nil } }
+                get: { pending?.id == entry.id },
+                set: { if !$0 { pending = nil } }
             ),
-            titleVisibility: .visible,
-            presenting: entry
-        ) { entry in
+            titleVisibility: .visible
+        ) {
             Button("Remove Key", role: .destructive) { onRemove(entry) }
             Button("Cancel", role: .cancel) {}
-        } message: { entry in
-            Text(message(entry))
+        } message: {
+            Text(message)
         }
     }
 }
