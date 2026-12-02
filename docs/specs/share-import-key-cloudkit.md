@@ -60,7 +60,7 @@ The QR version is unreleased: main is on 1.0.9, and 1.0.10 only exists on this b
 
   There's an **Open the Claude Console** link, and the warning "Never share your main key."
 - [ ] AC-A.3: The key field and the **Share…** button stay disabled until all three steps are checked. The checks aren't remembered between visits.
-- [ ] AC-A.4: The required field "Who is this for?" (40 characters max) is cleaned up the same way the old `from` field was. The optional "Your name" field is still remembered in `@AppStorage("shareKey.ownerName")`.
+- [ ] AC-A.4 (revised 2026-12-02): There's no name field on either side. The recipient's email or phone (AC-B.5) identifies them, and the Shared With list switches to their Apple Account name once they accept. The recipient sees the owner's iCloud name (Phase 0).
 
 ### Feature B: Owner creates and sends the share
 - [ ] AC-B.1: The key is trimmed and checked with `APIKeyFormat`, and the inline format error is unchanged.
@@ -144,7 +144,6 @@ ShareAccessSection (Shared With log)               KeyShareService.accept ─►
 | Field | Storage | Purpose |
 |---|---|---|
 | `key` | `encryptedValues` | The API key. End-to-end encrypted, so Apple can't read it. |
-| `from` | `encryptedValues` | The owner's display name, used if the iCloud identity has no name. |
 | `version` | plain `Int64` (1) | Lets newer apps refuse formats they don't understand. |
 | `provider` | plain `String` ("claude") | Room for other import services later. |
 | `expiresAt` | plain `Date` | Checked on both sides. |
@@ -188,7 +187,7 @@ enum KeyShareError: LocalizedError, Equatable {
   - `.notAuthenticated` → `.noAccount`
   - `.unknownItem`, `.participantMayNeedVerification`, `.zoneNotFound` → `.unavailable`
   - `.networkUnavailable`, `.networkFailure`, `.serviceUnavailable` → `.network`
-- `SharedKeyPayload` keeps `key`, `from`, `version`, `provider`, the masking, and the redacted descriptions. Its URL encoding and parsing are removed.
+- `SharedKeyPayload` is replaced by `SharedKeyRecordContents` (`key`, `version`, `provider`, `expiresAt`). The sender's name comes from `CKShare.Metadata.ownerIdentity`.
 - `KeyShareLog`, stored in `UserDefaults` under `keyShareLog`, follows the `ImportKeyList` pattern: one JSON value, behind `DataDefaults` for tests.
 
 ### Share acceptance plumbing

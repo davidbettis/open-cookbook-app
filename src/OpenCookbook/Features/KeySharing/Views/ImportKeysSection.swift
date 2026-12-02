@@ -10,9 +10,7 @@ import SwiftUI
 /// Destinations pushed from Settings.
 enum SettingsRoute: Hashable {
     case addOwnKey
-    #if DEBUG
-    case cloudKitSpike
-    #endif
+    case shareImportKey
 }
 
 /// Lists the person's keys, marks the one imports use, and offers ways to add more.
@@ -23,6 +21,8 @@ struct ImportKeysSection: View {
     @State private var entries: [ImportKeyEntry] = []
     @State private var selectedID: UUID?
     @State private var entryToRemove: ImportKeyEntry?
+    /// An invitation opened while another screen couldn't show it.
+    @State private var reviewShare: IncomingShare?
 
     var body: some View {
         Section {
@@ -57,12 +57,24 @@ struct ImportKeysSection: View {
                 ))
             }
 
+            if coordinator.pendingShare != nil {
+                Button {
+                    reviewShare = coordinator.pendingShare
+                    coordinator.pendingShare = nil
+                } label: {
+                    Label("Review Shared Key…", systemImage: "key")
+                }
+            }
+
             // Reload hooks sit on this row, which is always present, for the same reason.
             NavigationLink(value: SettingsRoute.addOwnKey) {
                 Label("Add My Key…", systemImage: "plus")
             }
             .onAppear(perform: reload)
             .onChange(of: coordinator.keyRevision) { _, _ in reload() }
+            .sheet(item: $reviewShare) { share in
+                ConfirmSharedKeyView(share: share)
+            }
         } header: {
             Text("Claude Keys")
         } footer: {
@@ -120,7 +132,7 @@ private struct RemoveKeyConfirmation: ViewModifier {
 enum ImportKeysText {
     static func footer(entries: [ImportKeyEntry], selectedID: UUID?) -> String {
         if entries.isEmpty {
-            return "Open Cookbook uses Claude to import recipes from websites and photos. Add your Claude API key to get started."
+            return "Open Cookbook uses Claude to import recipes from websites and photos. Add your Claude API key, or open an invitation someone sent you."
         }
         guard let selected = entries.first(where: { $0.id == selectedID }) else {
             return "Tap a key to use it for imports."

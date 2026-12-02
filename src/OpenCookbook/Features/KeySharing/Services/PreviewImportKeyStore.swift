@@ -6,6 +6,7 @@
 //
 
 #if DEBUG
+import CloudKit
 import Foundation
 
 /// Keeps secrets in memory, for previews and tests.
@@ -61,10 +62,72 @@ extension ImportKeyStore {
     }
 }
 
+/// Stands in for iCloud in previews and tests.
+@MainActor
+final class FakeKeySharing: KeySharing {
+    var isAccountAvailable = true
+    /// What the invitation holds. Nil makes receiving fail with `receiveError`.
+    var contents: SharedKeyRecordContents?
+    /// False makes `preview` return nil, as when CloudKit won't read before accepting.
+    var canPreview = true
+    var receiveError: KeyShareError = .unavailable
+    var createError: KeyShareError?
+    var deleteError: KeyShareError?
+    var outgoing: [OutgoingShare] = []
+
+    private(set) var receiveCount = 0
+    private(set) var created: [(key: String, recipient: CKUserIdentity.LookupInfo)] = []
+    private(set) var deleted: [String] = []
+
+    init(contents: SharedKeyRecordContents? = nil) {
+        self.contents = contents
+    }
+
+    func accountAvailable() async -> Bool {
+        isAccountAvailable
+    }
+
+    func createShare(key: String, inviting recipient: CKUserIdentity.LookupInfo) async throws(KeyShareError) -> CreatedShare {
+        if let createError { throw createError }
+        created.append((key, recipient))
+        let number = created.count
+        // Force unwrap is safe: a fixed, valid URL literal.
+        return CreatedShare(
+            url: URL(string: "https://www.icloud.com/share/test\(number)")!,
+            recordName: "record-\(number)",
+            shareRecordName: "share-\(number)"
+        )
+    }
+
+    func outgoingShares() async throws(KeyShareError) -> [OutgoingShare] {
+        outgoing
+    }
+
+    func deleteShare(recordName: String, shareRecordName: String) async throws(KeyShareError) {
+        if let deleteError { throw deleteError }
+        deleted.append(recordName)
+        outgoing.removeAll { $0.recordName == recordName }
+    }
+
+    func preview(_ share: IncomingShare) async -> SharedKeyRecordContents? {
+        canPreview ? contents : nil
+    }
+
+    func receive(_ share: IncomingShare) async throws(KeyShareError) -> SharedKeyRecordContents {
+        receiveCount += 1
+        guard let contents else { throw receiveError }
+        return contents
+    }
+}
+
 enum PreviewKeys {
     // Built from the prefix so the repo never contains a literal key-shaped string.
     static let shared = APIKeyFormat.prefix + "preview-0000000000000000000000000000pQAA"
     static let own = APIKeyFormat.prefix + "preview-0000000000000000000000000000MINE"
+
+    static func contents(key: String = shared, expiresAt: Date? = .distantFuture) -> SharedKeyRecordContents {
+        SharedKeyRecordContents(key: key, version: 1, provider: "claude", expiresAt: expiresAt)
+    }
 
     /// Succeeds after a short pause, so the progress state is visible.
     static let slowSuccess: KeyVerifier = { _ in

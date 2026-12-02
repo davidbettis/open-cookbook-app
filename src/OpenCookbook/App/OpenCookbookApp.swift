@@ -30,11 +30,11 @@ struct OpenCookbookApp: App {
                     OnboardingView(folderManager: folderManager) { }
                 }
             }
-            #if DEBUG
-            .sheet(item: $sharedKeyCoordinator.pendingShare) { share in
-                CloudKitSpikeReceiveView(share: share)
-            }
-            #endif
+            // Inside .environment so the host can read the coordinator. An invitation
+            // opened during onboarding waits in memory and appears once a folder is
+            // chosen. Sheets attach their own hosts, so one that arrives while a
+            // sheet is open appears over it.
+            .sharedKeyHost(isEnabled: folderManager.selectedFolderURL != nil)
             .environment(sharedKeyCoordinator)
             .onAppear {
                 sharedKeyCoordinator.becomeCurrent()

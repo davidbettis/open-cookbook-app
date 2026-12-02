@@ -20,7 +20,6 @@ struct CloudKitKeySharingTests {
             recordID: CKRecord.ID(recordName: "test", zoneID: CloudKitKeySharing.zoneID)
         )
         if let key { record.encryptedValues[Field.key] = key }
-        record.encryptedValues[Field.from] = "David"
         if let version { record[Field.version] = version }
         record[Field.provider] = "claude"
         record[Field.expiresAt] = Date(timeIntervalSince1970: 1_000)
@@ -31,7 +30,6 @@ struct CloudKitKeySharingTests {
     func decodesRecord() throws {
         let contents = try CloudKitKeySharing.decode(Self.record())
         #expect(contents.key == "secret")
-        #expect(contents.from == "David")
         #expect(contents.version == 1)
         #expect(contents.provider == "claude")
         #expect(contents.expiresAt == Date(timeIntervalSince1970: 1_000))

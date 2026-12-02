@@ -24,9 +24,29 @@ final class SharedKeyCoordinator {
         keyRevision += 1
     }
 
+    /// Takes an invitation the system handed to the app. Ignores shares that
+    /// aren't Open Cookbook key invitations.
     func receive(_ metadata: CKShare.Metadata) {
         guard metadata.share.recordID.zoneID.zoneName == CloudKitKeySharing.zoneName else { return }
         pendingShare = IncomingShare(metadata: metadata)
+    }
+
+    // MARK: - Presentation hosts
+
+    /// Views that can show the confirmation sheet, in the order they appeared.
+    /// SwiftUI can't show a sheet from a view that's already showing one, so only
+    /// the newest host (the one on top) presents.
+    private(set) var hosts: [UUID] = []
+
+    var activeHost: UUID? { hosts.last }
+
+    func registerHost(_ id: UUID) {
+        hosts.removeAll { $0 == id }
+        hosts.append(id)
+    }
+
+    func unregisterHost(_ id: UUID) {
+        hosts.removeAll { $0 == id }
     }
 
     // MARK: - Delivery from the scene delegate
