@@ -37,6 +37,10 @@ struct CloudKitSpikeView: View {
     @State private var secret = "spike-" + String(UUID().uuidString.prefix(8))
     @State private var fromName = "Spike Tester"
     @State private var cleanupMessage: String?
+    @State private var recipient = ""
+    @State private var invitationURL: URL?
+    @State private var inviteMessage: String?
+    @State private var isInviting = false
     @State private var outgoing: [OutgoingShare] = []
     @State private var outgoingError: String?
 
@@ -55,6 +59,35 @@ struct CloudKitSpikeView: View {
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                 TextField("From", text: $fromName)
+                TextField("Recipient's email or phone", text: $recipient)
+                    .keyboardType(.emailAddress)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                Button("Create Invitation for This Person") {
+                    Task { await invite() }
+                }
+                .disabled(isInviting || CloudKitKeySharing.lookupInfo(for: recipient) == nil)
+                if isInviting { ProgressView() }
+                if let inviteMessage {
+                    Text(inviteMessage).foregroundStyle(.secondary)
+                }
+                if let invitationURL {
+                    ShareLink(item: invitationURL, message: Text("Open this on your iPhone, iPad or Mac to set up recipe import in Open Cookbook.")) {
+                        Label("Send Link…", systemImage: "paperplane")
+                    }
+                }
+            } header: {
+                Text("Send to One Person (app adds them)")
+            } footer: {
+                Text("The app adds the person before sending, so the link only works for their Apple Account, whatever app you send it with. Forward it to another account to check.")
+            }
+
+            Section {
+                TextField("Dummy secret", text: $secret)
+                    .font(.body.monospaced())
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                TextField("From", text: $fromName)
                 ShareLink(
                     item: SpikeShareItem(secret: secret, from: fromName.isEmpty ? nil : fromName),
                     preview: SharePreview(fromName.isEmpty ? "Recipe import" : "Recipe import from \(fromName)")
@@ -62,7 +95,7 @@ struct CloudKitSpikeView: View {
                     Label("Share Test Invitation…", systemImage: "person.crop.circle.badge.plus")
                 }
             } header: {
-                Text("Send")
+                Text("Send with Apple's Sheet (for comparison)")
             } footer: {
                 Text("Send it through Messages to a different Apple Account. Check: the sheet only offers \"Only invited people\", and a forwarded link fails for anyone else.")
             }
@@ -119,6 +152,24 @@ struct CloudKitSpikeView: View {
             default: "Unknown"
             }
             await loadOutgoing()
+        }
+    }
+
+    private func invite() async {
+        guard let lookup = CloudKitKeySharing.lookupInfo(for: recipient) else { return }
+        isInviting = true
+        defer { isInviting = false }
+        invitationURL = nil
+        do {
+            invitationURL = try await sharing.createShare(
+                key: secret,
+                from: fromName.isEmpty ? nil : fromName,
+                inviting: lookup
+            )
+            inviteMessage = "Invitation ready. Send the link with any app."
+            await loadOutgoing()
+        } catch {
+            inviteMessage = error.localizedDescription
         }
     }
 

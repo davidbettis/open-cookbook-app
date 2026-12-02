@@ -59,6 +59,15 @@ struct CloudKitKeySharingTests {
         #expect(KeyShareError.from(URLError(.notConnectedToInternet)) == .network)
     }
 
+    @Test("An email address or phone number becomes Apple Account lookup info")
+    func lookupInfo() {
+        #expect(CloudKitKeySharing.lookupInfo(for: "  sam@example.com ")?.emailAddress == "sam@example.com")
+        #expect(CloudKitKeySharing.lookupInfo(for: "+1 (555) 010-2030")?.phoneNumber == "+15550102030")
+        #expect(CloudKitKeySharing.lookupInfo(for: "") == nil)
+        #expect(CloudKitKeySharing.lookupInfo(for: "sam") == nil)
+        #expect(CloudKitKeySharing.lookupInfo(for: "12345") == nil)
+    }
+
     @Test("Invitations only admit invited people, read-only")
     func sharingOptions() {
         let options = CloudKitKeySharing.allowedSharingOptions

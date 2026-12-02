@@ -82,6 +82,7 @@ enum KeyShareError: LocalizedError, Equatable {
     case network
     case unsupported
     case saveFailed
+    case recipientNotFound
 
     var errorDescription: String? {
         switch self {
@@ -90,6 +91,7 @@ enum KeyShareError: LocalizedError, Equatable {
         case .network: return "Couldn't reach iCloud. Check your connection and try again."
         case .unsupported: return "This invitation can't be used with this version of Open Cookbook. Update the app and try again."
         case .saveFailed: return "Couldn't create the invitation. Check your connection and try again."
+        case .recipientNotFound: return "Couldn't find an Apple Account for that email address or phone number. Use the one they sign in to iCloud with."
         }
     }
 
@@ -182,6 +184,60 @@ struct CloudKitKeySharing: Sendable {
             logger.error("Couldn't create a key share: \(KeyShareError.from(error).logLabel, privacy: .public)")
             throw KeyShareError.from(error)
         }
+    }
+
+    /// Creates the share and adds one person to it, read-only, before anything is
+    /// sent. The returned link only works for that person's Apple Account, whatever
+    /// app carries it.
+    func createShare(key: String, from: String?, inviting recipient: CKUserIdentity.LookupInfo) async throws(KeyShareError) -> URL {
+        guard let participant = await findParticipant(recipient) else {
+            throw .recipientNotFound
+        }
+
+        let share = try await createShare(key: key, from: from)
+        participant.permission = .readOnly
+        share.addParticipant(participant)
+        do {
+            let (results, _) = try await container.privateCloudDatabase.modifyRecords(saving: [share], deleting: [])
+            for (_, result) in results {
+                if case .failure(let error) = result { throw error }
+            }
+        } catch {
+            logger.error("Couldn't add the recipient to a key share: \(KeyShareError.from(error).logLabel, privacy: .public)")
+            throw KeyShareError.from(error)
+        }
+        guard let url = share.url else { throw KeyShareError.saveFailed }
+        logger.info("Created a key share for one invited person")
+        return url
+    }
+
+    /// Looks up the Apple Account for an email address or phone number.
+    /// Uses the operation API because the async form needs iOS 26.
+    private func findParticipant(_ lookup: CKUserIdentity.LookupInfo) async -> CKShare.Participant? {
+        await withCheckedContinuation { continuation in
+            let operation = CKFetchShareParticipantsOperation(userIdentityLookupInfos: [lookup])
+            let found = ParticipantBox()
+            operation.perShareParticipantResultBlock = { _, result in
+                if case .success(let participant) = result {
+                    found.value = participant
+                }
+            }
+            operation.fetchShareParticipantsResultBlock = { _ in
+                continuation.resume(returning: found.value)
+            }
+            container.add(operation)
+        }
+    }
+
+    /// Reads an email address or phone number as Apple Account lookup info.
+    static func lookupInfo(for handle: String) -> CKUserIdentity.LookupInfo? {
+        let trimmed = handle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        if trimmed.contains("@") {
+            return CKUserIdentity.LookupInfo(emailAddress: trimmed)
+        }
+        let digits = trimmed.filter { $0.isNumber || $0 == "+" }
+        return digits.count >= 7 ? CKUserIdentity.LookupInfo(phoneNumber: digits) : nil
     }
 
     /// Deletes every record in the owner's KeyShares zone, which also ends their shares.
@@ -293,6 +349,10 @@ private final class ContentsBox: @unchecked Sendable {
     var value: SharedKeyRecordContents?
 }
 
+private final class ParticipantBox: @unchecked Sendable {
+    var value: CKShare.Participant?
+}
+
 private extension KeyShareError {
     /// A short, secret-free label for logs.
     var logLabel: String {
@@ -302,6 +362,7 @@ private extension KeyShareError {
         case .network: return "network"
         case .unsupported: return "unsupported"
         case .saveFailed: return "save failed"
+        case .recipientNotFound: return "recipient not found"
         }
     }
 }
