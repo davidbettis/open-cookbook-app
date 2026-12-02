@@ -318,7 +318,8 @@ Unit tests use Swift Testing with `FakeKeySharing`, `InMemorySecretStorage` and 
 - **An invitation to a phone number not linked to the opening account** showed Apple's phone-verification screen with an untranslated header (`CLOUDKIT_VETTING_HEADER_PHONES`), and the account couldn't get in. So an account that wasn't invited can't open the link without proving it controls the invited number. Looking up a phone number doesn't fail when it isn't linked to an Apple Account: CloudKit invites it anyway and verifies whoever opens the link. AC-B.5a's "not found" message therefore can't catch a mistyped number, and the owner screen should say "Use the phone number or email they use with Apple."
 - The owner's **My Invitations** list showed the recipient's name from their Apple Account, with status *accepted*. So the **Shared With** rows (AC-D.1) can show the person's real name once they accept, rather than only the handle the owner typed.
 - Opening a `.recipemd` file from Files still works with the app and scene delegates installed.
-- Still to check: the owner name shown on the receiving device; cold launch; a link tied to an email address opened by a different account (the phone-number version is covered above); Mac; a device without the app; sending through Messages.
+- **Cold launch:** with the app fully closed, opening an invitation launches the app and shows the sheet. The scene delegate's `connectionOptions.cloudKitShareMetadata` path and the coordinator's queued delivery work.
+- Still to check: the owner name shown on the receiving device; a link tied to an email address opened by a different account (the phone-number version is covered above); Mac; a device without the app; sending through Messages.
 
 ## Open Questions
 
