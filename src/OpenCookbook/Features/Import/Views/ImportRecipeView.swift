@@ -116,7 +116,7 @@ struct ImportRecipeView: View {
                 Image(systemName: "key")
                     .font(.largeTitle)
                     .foregroundStyle(.secondary)
-                Text("Set up your API key in Settings to import recipes.")
+                Text(viewModel.missingKeyMessage)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }

@@ -1,5 +1,10 @@
 # Release History
 
+1.0.10
+- Keep several Claude keys and choose which one imports use in Settings. Each key shows its last four characters and when it was added
+- New keys are checked with Anthropic before they're saved
+- Clearer import messages when a key is invalid or has reached its spending limit
+
 1.0.9
 - bug: library could hang on "Loading 0 of N recipes..." at launch, most often on Mac with a large iCloud folder
 - bug: library stopped noticing recipes added, changed, or removed outside the app

@@ -48,6 +48,13 @@ class ImportRecipeViewModel {
     @ObservationIgnored
     @AppStorage("claudeModel") private var claudeModelRawValue: String = AnthropicAPIService.ClaudeModel.sonnet.rawValue
 
+    @ObservationIgnored
+    private let keyStore: any ImportKeyStoring
+
+    init(keyStore: any ImportKeyStoring = ImportKeyStore()) {
+        self.keyStore = keyStore
+    }
+
     var isImporting: Bool {
         if case .extractingRecipe = state { return true }
         return false
@@ -66,10 +73,19 @@ class ImportRecipeViewModel {
         }
     }
 
+    /// A key is selected for imports.
     var hasAPIKey: Bool {
-        guard let key = try? KeychainService.read(key: "anthropic-api-key") else { return false }
-        return !key.isEmpty
+        keyStore.selectedEntry() != nil
     }
+
+    /// Why import can't run, for the setup prompt and the error state.
+    var missingKeyMessage: String {
+        keyStore.entries().isEmpty ? Self.noKeyMessage : Self.noSelectedKeyMessage
+    }
+
+    static let noKeyMessage = "No API key configured. Add your key in Settings."
+    static let noSelectedKeyMessage = "No key is selected for imports. Choose a key in Settings."
+    static let keyUnreadableMessage = "Couldn't read your key from the Keychain. Try again, or remove the key and add it again in Settings."
 
     #if canImport(UIKit)
     func addImage(_ image: UIImage) {
@@ -144,8 +160,8 @@ class ImportRecipeViewModel {
         extract: (AnthropicAPIService, String, AnthropicAPIService.ClaudeModel) async throws -> String
     ) async {
         do {
-            guard let apiKey = try KeychainService.read(key: "anthropic-api-key"), !apiKey.isEmpty else {
-                state = .error("No API key configured. Add your key in Settings.")
+            guard let apiKey = try keyStore.readSelectedKey(), !apiKey.isEmpty else {
+                state = .error(missingKeyMessage)
                 return
             }
             let model = AnthropicAPIService.ClaudeModel(rawValue: claudeModelRawValue) ?? .sonnet
@@ -175,7 +191,10 @@ class ImportRecipeViewModel {
             state = .success(markdown)
         } catch let error as AnthropicAPIService.APIError {
             logger.error("API error: \(error.errorDescription ?? "unknown")")
-            state = .error(error.errorDescription ?? "An unknown error occurred.")
+            state = .error(SharedKeyMessages.importFailureText(error, source: keyStore.selectedEntry()?.source))
+        } catch let error as KeychainService.KeychainError {
+            logger.error("Couldn't read the import key: \(error.errorDescription ?? "unknown")")
+            state = .error(Self.keyUnreadableMessage)
         } catch {
             logger.error("Import failed: \(error.localizedDescription)")
             state = .error("Could not extract a recipe from \(failureContext). \(fallbackHint)")

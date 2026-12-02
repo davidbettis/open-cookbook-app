@@ -19,6 +19,8 @@ class AnthropicAPIService {
         case invalidAPIKey
         case notARecipe
         case imageTooLarge
+        /// The workspace spend limit or the account's credit is used up.
+        case usageLimitReached(message: String)
 
         var errorDescription: String? {
             switch self {
@@ -31,9 +33,11 @@ class AnthropicAPIService {
             case .decodingError: return "Could not parse the API response."
             case .networkError: return "Network error contacting the Claude API."
             case .rateLimited: return "Rate limited. Please wait a moment and try again."
-            case .invalidAPIKey: return "Your API key is invalid. Update it in Settings."
+            case .invalidAPIKey: return "Your API key is invalid. Remove it and add a new key in Settings."
             case .notARecipe: return "This page doesn't appear to contain a recipe."
             case .imageTooLarge: return "The image is too large. Try a smaller photo or lower resolution."
+            case .usageLimitReached:
+                return "Your Anthropic account has reached its usage or credit limit. Check your plan in the Claude Console."
             }
         }
 
@@ -47,6 +51,7 @@ class AnthropicAPIService {
             case (.invalidAPIKey, .invalidAPIKey): return true
             case (.notARecipe, .notARecipe): return true
             case (.imageTooLarge, .imageTooLarge): return true
+            case (.usageLimitReached, .usageLimitReached): return true
             default: return false
             }
         }
@@ -263,15 +268,36 @@ class AnthropicAPIService {
         if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
             // Parse the API error message from the response body
             let apiMessage = Self.parseErrorMessage(from: data)
-
-            switch http.statusCode {
-            case 401: throw .invalidAPIKey
-            case 429: throw .rateLimited
-            default: throw .invalidResponse(statusCode: http.statusCode, message: apiMessage)
-            }
+            throw Self.mapError(statusCode: http.statusCode, message: apiMessage)
         }
 
         return data
+    }
+
+    /// Map a non-2xx response to an APIError.
+    ///
+    /// A workspace over its spend limit returns HTTP 400 with "You have reached your
+    /// specified workspace API usage limits…" (confirmed 2026-11-30). "credit balance"
+    /// covers an account out of prepaid credit (not yet confirmed against the API).
+    nonisolated static func mapError(statusCode: Int, message: String) -> APIError {
+        switch statusCode {
+        case 401:
+            return .invalidAPIKey
+        case 429:
+            return .rateLimited
+        case 400 where isUsageLimitMessage(message):
+            return .usageLimitReached(message: message)
+        case 402:
+            // billing_error: the account can't be charged (for example, out of credit).
+            return .usageLimitReached(message: message)
+        default:
+            return .invalidResponse(statusCode: statusCode, message: message)
+        }
+    }
+
+    private nonisolated static func isUsageLimitMessage(_ message: String) -> Bool {
+        let lowered = message.lowercased()
+        return lowered.contains("usage limits") || lowered.contains("credit balance")
     }
 
     /// Parse the error message from an Anthropic API error response.

@@ -1,0 +1,191 @@
+//
+//  ImportKeysSection.swift
+//  OpenCookbook
+//
+//  The Claude Keys section of Settings
+//
+
+import SwiftUI
+
+/// Destinations pushed from Settings.
+enum SettingsRoute: Hashable {
+    case addOwnKey
+}
+
+/// Lists the person's keys, marks the one imports use, and offers ways to add more.
+struct ImportKeysSection: View {
+    @Environment(SharedKeyCoordinator.self) private var coordinator
+    let keyStore: any ImportKeyStoring
+
+    @State private var entries: [ImportKeyEntry] = []
+    @State private var selectedID: UUID?
+    @State private var entryToRemove: ImportKeyEntry?
+
+    var body: some View {
+        Section {
+            ForEach(entries) { entry in
+                ImportKeyRow(
+                    entry: entry,
+                    addedLabel: addedLabels[entry.id] ?? "",
+                    isSelected: entry.id == selectedID
+                ) {
+                    select(entry)
+                }
+                // Not role: .destructive. In a List, that role removes the row at
+                // once, before the confirmation; removing the key afterwards then
+                // deletes the row a second time and crashes the list.
+                .swipeActions {
+                    Button("Remove") { entryToRemove = entry }
+                        .tint(.red)
+                }
+                .contextMenu {
+                    if entry.id != selectedID {
+                        Button("Use for Imports", systemImage: "checkmark") { select(entry) }
+                    }
+                    Button("Remove Key", systemImage: "trash", role: .destructive) { entryToRemove = entry }
+                }
+                // On the row, not the Section: modifiers on a Section apply to every
+                // row in it, which presented the dialog once per row.
+                .modifier(RemoveKeyConfirmation(
+                    entry: entry,
+                    pending: $entryToRemove,
+                    message: ImportKeysText.removeMessage(for: entry, entries: entries, selectedID: selectedID),
+                    onRemove: remove
+                ))
+            }
+
+            // Reload hooks sit on this row, which is always present, for the same reason.
+            NavigationLink(value: SettingsRoute.addOwnKey) {
+                Label("Add My Key…", systemImage: "plus")
+            }
+            .onAppear(perform: reload)
+            .onChange(of: coordinator.keyRevision) { _, _ in reload() }
+        } header: {
+            Text("Claude Keys")
+        } footer: {
+            Text(ImportKeysText.footer(entries: entries, selectedID: selectedID))
+        }
+    }
+
+    private var addedLabels: [UUID: String] {
+        ImportKeyEntry.addedLabels(for: entries)
+    }
+
+    private func reload() {
+        entries = keyStore.entries()
+        selectedID = keyStore.selectedEntry()?.id
+    }
+
+    private func select(_ entry: ImportKeyEntry) {
+        guard entry.id != selectedID else { return }
+        keyStore.select(id: entry.id)
+        coordinator.keyDidChange()
+    }
+
+    private func remove(_ entry: ImportKeyEntry) {
+        keyStore.remove(id: entry.id)
+        coordinator.keyDidChange()
+    }
+}
+
+/// Asks before removing this row's key, naming it by its masked value.
+/// Presents only while `pending` is this entry.
+private struct RemoveKeyConfirmation: ViewModifier {
+    let entry: ImportKeyEntry
+    @Binding var pending: ImportKeyEntry?
+    let message: String
+    let onRemove: (ImportKeyEntry) -> Void
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(
+            "Remove \(entry.displayName) (\(entry.maskedKey))?",
+            isPresented: Binding(
+                get: { pending?.id == entry.id },
+                set: { if !$0 { pending = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Remove Key", role: .destructive) { onRemove(entry) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(message)
+        }
+    }
+}
+
+/// Text for the Claude Keys section, kept apart from the view so it can be tested.
+enum ImportKeysText {
+    static func footer(entries: [ImportKeyEntry], selectedID: UUID?) -> String {
+        if entries.isEmpty {
+            return "Open Cookbook uses Claude to import recipes from websites and photos. Add your Claude API key to get started."
+        }
+        guard let selected = entries.first(where: { $0.id == selectedID }) else {
+            return "Tap a key to use it for imports."
+        }
+        if case .shared(let from) = selected.source {
+            return "Imports are billed to \(from ?? "the person who shared this key"). Tap another key to switch."
+        }
+        return "Imports use the checked key. Tap another key to switch."
+    }
+
+    static func removeMessage(for entry: ImportKeyEntry, entries: [ImportKeyEntry], selectedID: UUID?) -> String {
+        guard entry.id == selectedID else {
+            return "You can add it again later."
+        }
+        let otherOwnKey = entries.contains { $0.id != entry.id && $0.source == .own }
+        return otherOwnKey
+            ? "Imports will switch to your newest own key."
+            : "You won't be able to import recipes until you choose another key."
+    }
+}
+
+/// One key: its name, masked value, and a checkmark when imports use it.
+private struct ImportKeyRow: View {
+    let entry: ImportKeyEntry
+    /// "Added Dec 1, 2026", with the time when needed to tell keys apart.
+    let addedLabel: String
+    let isSelected: Bool
+    let onSelect: () -> Void
+
+    var body: some View {
+        Button(action: onSelect) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(entry.displayName)
+                        .foregroundStyle(.primary)
+                    Text(entry.maskedKey)
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                    Text(addedLabel)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .foregroundStyle(.tint)
+                        .fontWeight(.semibold)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityHint(isSelected ? "" : "Uses this key for imports")
+    }
+}
+
+#if DEBUG
+#Preview {
+    NavigationStack {
+        Form {
+            ImportKeysSection(keyStore: ImportKeyStore.inMemory([
+                (PreviewKeys.own, .own),
+                (PreviewKeys.shared, .shared(from: "David"))
+            ]))
+        }
+    }
+    .environment(SharedKeyCoordinator())
+}
+#endif

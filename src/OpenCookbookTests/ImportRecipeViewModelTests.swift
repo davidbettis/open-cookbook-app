@@ -258,4 +258,56 @@ struct ImportRecipeViewModelTests {
     func maxPhotosValue() {
         #expect(ImportRecipeViewModel.maxPhotos == 5)
     }
+
+    // MARK: - Key store
+
+    @Test("hasAPIKey is true only when a key is selected")
+    func hasAPIKeyUsesSelection() throws {
+        #expect(ImportRecipeViewModel(keyStore: ImportKeyStore.inMemory()).hasAPIKey == false)
+
+        let store = ImportKeyStore.inMemory([(APIKeyFormatTests.fakeKey(), .own)])
+        #expect(ImportRecipeViewModel(keyStore: store).hasAPIKey == true)
+
+        let id = try #require(store.selectedEntry()?.id)
+        store.remove(id: id)
+        #expect(ImportRecipeViewModel(keyStore: store).hasAPIKey == false)
+    }
+
+    @Test("Import without any key asks the person to add one")
+    func importWithoutKey() async {
+        let vm = ImportRecipeViewModel(keyStore: ImportKeyStore.inMemory())
+        vm.urlText = "https://example.com/recipe"
+        await vm.importRecipe()
+        #expect(vm.state == .error(ImportRecipeViewModel.noKeyMessage))
+    }
+
+    @Test("A key that can't be read from the Keychain says so")
+    func importKeyUnreadable() async {
+        let secrets = InMemorySecretStorage()
+        let store = ImportKeyStore.inMemory([(APIKeyFormatTests.fakeKey(), .own)], secrets: secrets)
+        secrets.readError = .readFailed(-25308)
+        let vm = ImportRecipeViewModel(keyStore: store)
+        vm.urlText = "https://example.com/recipe"
+
+        await vm.importRecipe()
+
+        #expect(vm.state == .error(ImportRecipeViewModel.keyUnreadableMessage))
+    }
+
+    @Test("Import with keys but none selected asks the person to choose one")
+    func importWithoutSelection() async throws {
+        let store = ImportKeyStore.inMemory([
+            (APIKeyFormatTests.fakeKey(suffix: "SHR1"), .shared(from: "David")),
+            (APIKeyFormatTests.fakeKey(suffix: "MINE"), .own)
+        ])
+        // Removing the only own key leaves the shared key listed but unselected.
+        store.remove(id: try #require(store.selectedEntry()?.id))
+        let vm = ImportRecipeViewModel(keyStore: store)
+        vm.urlText = "https://example.com/recipe"
+
+        await vm.importRecipe()
+
+        #expect(vm.missingKeyMessage == ImportRecipeViewModel.noSelectedKeyMessage)
+        #expect(vm.state == .error(ImportRecipeViewModel.noSelectedKeyMessage))
+    }
 }
