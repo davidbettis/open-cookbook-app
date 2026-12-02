@@ -32,9 +32,9 @@ struct SharedKeyMessagesTests {
     @Test("Revoked shared key names the sharer")
     func importRevoked() {
         #expect(SharedKeyMessages.importFailure(.invalidAPIKey, source: .shared(from: "David"))
-            == "The key shared by David no longer works. Ask them for a new code.")
+            == "The key shared by David no longer works. Ask them for a new key.")
         #expect(SharedKeyMessages.importFailure(.invalidAPIKey, source: .shared(from: nil))
-            == "The shared key no longer works. Ask the person who shared it for a new code.")
+            == "The shared key no longer works. Ask the person who shared it for a new key.")
     }
 
     @Test("Shared key over its limit names the sharer")
@@ -50,7 +50,7 @@ struct SharedKeyMessagesTests {
     @Test("Shared invalid key shows the sharer message")
     func importTextSharedInvalid() {
         #expect(SharedKeyMessages.importFailureText(.invalidAPIKey, source: .shared(from: "David"))
-            == "The key shared by David no longer works. Ask them for a new code.")
+            == "The key shared by David no longer works. Ask them for a new key.")
     }
 
     @Test("Shared key over its limit shows the sharer limit message")
@@ -66,38 +66,6 @@ struct SharedKeyMessagesTests {
         #expect(SharedKeyMessages.importFailureText(Self.limit, source: .own)
             == Self.limit.errorDescription)
         #expect(SharedKeyMessages.importFailureText(.rateLimited, source: .shared(from: "David"))
-            == APIError.rateLimited.errorDescription)
-    }
-
-    // MARK: - Confirm failures
-
-    @Test("Confirm failures name the sharer")
-    func confirmFailures() {
-        #expect(SharedKeyMessages.confirmFailure(.invalidAPIKey, from: "David")
-            == "This key isn't valid anymore. Ask David for a new code.")
-        #expect(SharedKeyMessages.confirmFailure(.invalidAPIKey, from: nil)
-            == "This key isn't valid anymore. Ask the person who shared it for a new code.")
-        #expect(SharedKeyMessages.confirmFailure(Self.limit, from: "David")
-            == "This key has reached its spending limit. Ask David to raise it.")
-        #expect(SharedKeyMessages.confirmFailure(Self.limit, from: nil)
-            == "This key has reached its spending limit. Ask the person who shared it to raise it.")
-        #expect(SharedKeyMessages.confirmFailure(.networkError(underlying: "offline"), from: "David")
-            == SharedKeyMessages.networkFailure)
-        #expect(SharedKeyMessages.confirmFailure(.rateLimited, from: "David")
-            == APIError.rateLimited.errorDescription)
-    }
-
-    // MARK: - Owner failures
-
-    @Test("Owner verify failures explain what to fix")
-    func ownerFailures() {
-        #expect(SharedKeyMessages.ownerVerifyFailure(.invalidAPIKey)
-            == "Claude rejected this key. Make sure you copied the whole key from the Console.")
-        #expect(SharedKeyMessages.ownerVerifyFailure(Self.limit)
-            == "This key's workspace has already hit its spend limit. Raise it before sharing.")
-        #expect(SharedKeyMessages.ownerVerifyFailure(.networkError(underlying: "offline"))
-            == SharedKeyMessages.networkFailure)
-        #expect(SharedKeyMessages.ownerVerifyFailure(.rateLimited)
             == APIError.rateLimited.errorDescription)
     }
 }

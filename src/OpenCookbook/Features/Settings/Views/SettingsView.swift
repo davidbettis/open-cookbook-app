@@ -77,7 +77,6 @@ struct SettingsView: View {
 
                 if importProvider == "claude" {
                     ImportKeysSection(keyStore: keyStore)
-                    ShareAccessSection()
                 }
 
                 #if DEBUG
@@ -159,10 +158,6 @@ struct SettingsView: View {
                 switch route {
                 case .addOwnKey:
                     AddOwnKeyView()
-                case .addSharedKey:
-                    AddSharedKeyView()
-                case .shareImportKey:
-                    ShareImportKeyView()
                 }
             }
             .alert("Error Loading Samples", isPresented: $showSampleLoadError) {

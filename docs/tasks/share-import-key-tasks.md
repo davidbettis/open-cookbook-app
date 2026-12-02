@@ -612,6 +612,7 @@ The single-key design is replaced by a list of keys (spec Feature 7). Done in th
     Left for now: the root sheet while another sheet is open (Open Question 3, check on device); view models rebuilt on parent refresh (one Keychain read each time)
 
 - [x] 2026-12-01 Second `/code-review` (xhigh) on the full branch; all 13 findings addressed: an already-listed key no longer switches imports without a choice; legacy-key migration retries until it succeeds and trims the key; Add My Key resets after a cancelled check and keeps the running check's task; a Keychain read failure during import says so; own and shared keys never relabel each other; removing a key never reports a failed Keychain cleanup as a failure; unknown `opencookbook://` links get the link alert; only `entries()` reads the Keychain per key; the invalid-key message no longer points to a removed field; `ImportKeysSection` and `AddSharedKeyView` are under 100 lines; and `.sharedKeyHost()` shows links over open sheets.
+- [x] 2026-12-01 Scope cut: QR delivery (scanner, image import, `opencookbook://` link, share-code screen, confirmation sheet and host) removed from PR #15 after a security review: the code carried the raw key, so anyone who saw or kept it had the key. PR #15 ships the key list and Add My Key. Sharing moves to iCloud ([spec](../specs/share-import-key-cloudkit.md)); the QR version is on `archive/share-import-key-qr`.
 - [x] T21 `ImportKeyEntry`, list store, migration
 - [x] T22 Move callers onto the list
 - [x] T23 Settings sections and Add My Key

@@ -1,6 +1,6 @@
 # PRD: Share an Import Key by QR Code
 
-**Status:** Draft
+**Status:** Superseded 2026-12-01. QR delivery was dropped in favor of iCloud sharing; see [../specs/share-import-key-cloudkit.md](../specs/share-import-key-cloudkit.md). Users, problem and goals still apply.
 **Date:** 2026-11-29
 **Related:** [import-recipes.md](import-recipes.md), [../specs/import.md](../specs/import.md), [../PRD.md](../PRD.md)
 

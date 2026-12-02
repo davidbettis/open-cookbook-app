@@ -1,9 +1,9 @@
 # Release History
 
 1.0.10
-- Share recipe import with someone you trust: turn your Claude API key into a QR code in Settings, and they can scan it in the app, with the Camera app, or from an image
-- Keep several Claude keys, your own and shared ones, and choose which one imports use in Settings. Adding a shared key no longer replaces your own
-- Import errors tell you who to ask when a shared key stops working
+- Keep several Claude keys and choose which one imports use in Settings. Each key shows its last four characters and when it was added
+- New keys are checked with Anthropic before they're saved
+- Clearer import messages when a key is invalid or has reached its spending limit
 
 1.0.9
 - bug: library could hang on "Loading 0 of N recipes..." at launch, most often on Mac with a large iCloud folder

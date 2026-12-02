@@ -29,11 +29,6 @@ struct OpenCookbookApp: App {
                     OnboardingView(folderManager: folderManager) { }
                 }
             }
-            // Inside .environment so the host can read the coordinator.
-            // A link that arrives during onboarding waits in memory and appears
-            // once a folder is chosen. Sheets attach their own hosts, so a link
-            // that arrives while one is open appears over it.
-            .sharedKeyHost(isEnabled: folderManager.selectedFolderURL != nil)
             .environment(sharedKeyCoordinator)
             .onAppear {
                 // Load saved folder on launch
@@ -49,7 +44,6 @@ struct OpenCookbookApp: App {
                 loadQueuedRecipe()
             }
             .onOpenURL { url in
-                guard !sharedKeyCoordinator.handle(url) else { return }
                 handleIncomingURL(url)
             }
             .alert(

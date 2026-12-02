@@ -2,7 +2,7 @@
 //  ImportKeysSection.swift
 //  OpenCookbook
 //
-//  The Claude Keys and Share Access sections of Settings
+//  The Claude Keys section of Settings
 //
 
 import SwiftUI
@@ -10,8 +10,6 @@ import SwiftUI
 /// Destinations pushed from Settings.
 enum SettingsRoute: Hashable {
     case addOwnKey
-    case addSharedKey
-    case shareImportKey
 }
 
 /// Lists the person's keys, marks the one imports use, and offers ways to add more.
@@ -22,7 +20,6 @@ struct ImportKeysSection: View {
     @State private var entries: [ImportKeyEntry] = []
     @State private var selectedID: UUID?
     @State private var entryToRemove: ImportKeyEntry?
-    @State private var reviewPayload: SharedKeyPayload?
 
     var body: some View {
         Section {
@@ -45,21 +42,8 @@ struct ImportKeysSection: View {
                 }
             }
 
-            if coordinator.pendingPayload != nil {
-                Button {
-                    reviewPayload = coordinator.pendingPayload
-                    coordinator.pendingPayload = nil
-                } label: {
-                    Label("Review Shared Key…", systemImage: "key")
-                }
-            }
-
             NavigationLink(value: SettingsRoute.addOwnKey) {
                 Label("Add My Key…", systemImage: "plus")
-            }
-
-            NavigationLink(value: SettingsRoute.addSharedKey) {
-                Label("Add Shared Key…", systemImage: "qrcode.viewfinder")
             }
         } header: {
             Text("Claude Keys")
@@ -73,9 +57,6 @@ struct ImportKeysSection: View {
             message: { ImportKeysText.removeMessage(for: $0, entries: entries, selectedID: selectedID) },
             onRemove: remove
         ))
-        .sheet(item: $reviewPayload) { payload in
-            ConfirmSharedKeyView(payload: payload)
-        }
     }
 
     private var addedLabels: [UUID: String] {
@@ -127,7 +108,7 @@ private struct RemoveKeyConfirmation: ViewModifier {
 enum ImportKeysText {
     static func footer(entries: [ImportKeyEntry], selectedID: UUID?) -> String {
         if entries.isEmpty {
-            return "Open Cookbook uses Claude to import recipes from websites and photos. Add your own key, or add one someone shared with you."
+            return "Open Cookbook uses Claude to import recipes from websites and photos. Add your Claude API key to get started."
         }
         guard let selected = entries.first(where: { $0.id == selectedID }) else {
             return "Tap a key to use it for imports."
@@ -186,21 +167,6 @@ private struct ImportKeyRow: View {
     }
 }
 
-/// The owner's entry point for sharing a key.
-struct ShareAccessSection: View {
-    var body: some View {
-        Section {
-            NavigationLink(value: SettingsRoute.shareImportKey) {
-                Label("Share an Import Key…", systemImage: "qrcode")
-            }
-        } header: {
-            Text("Share Access")
-        } footer: {
-            Text("Let someone you trust import recipes using a Claude key you control.")
-        }
-    }
-}
-
 #if DEBUG
 #Preview {
     NavigationStack {
@@ -209,7 +175,6 @@ struct ShareAccessSection: View {
                 (PreviewKeys.own, .own),
                 (PreviewKeys.shared, .shared(from: "David"))
             ]))
-            ShareAccessSection()
         }
     }
     .environment(SharedKeyCoordinator())

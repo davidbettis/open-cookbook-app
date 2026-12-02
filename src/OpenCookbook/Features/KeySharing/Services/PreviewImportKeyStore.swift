@@ -66,11 +66,6 @@ enum PreviewKeys {
     static let shared = APIKeyFormat.prefix + "preview-0000000000000000000000000000pQAA"
     static let own = APIKeyFormat.prefix + "preview-0000000000000000000000000000MINE"
 
-    static func payload(from: String? = "David") -> SharedKeyPayload {
-        // Force try is safe: the preview key is a fixed, valid constant.
-        try! SharedKeyPayload(key: shared, from: from)
-    }
-
     /// Succeeds after a short pause, so the progress state is visible.
     static let slowSuccess: KeyVerifier = { _ in
         try? await Task.sleep(for: .seconds(1.5))

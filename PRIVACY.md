@@ -57,6 +57,8 @@ The Import from Website and Import from Photo features both use the Anthropic Cl
 **How your API key is stored:**
 
 * Your API key is stored locally in the iOS Keychain, Apple's secure on-device credential storage. It is never stored in plain text or transmitted to us.
+* You can keep more than one key. For each one, the app also saves a short description on your device, including its last four characters and when you added it, so Settings can tell the keys apart. The full key is never stored outside the Keychain.
+* When you add a key, Open Cookbook checks it with Anthropic before saving it. That check goes only to Anthropic.
 * We have no access to your API key.
 
 **Third-party data processing:**
@@ -65,18 +67,6 @@ The Import from Website and Import from Photo features both use the Anthropic Cl
 * We do not receive, log, or have access to any data exchanged between your device and Anthropic's servers.
 
 **If you do not use these features**, no data is ever sent to Anthropic or any other third-party AI service.
-
-## Sharing an Import Key (Optional)
-
-Open Cookbook lets someone who has an Anthropic API key share it with a person they trust, so that person can import recipes too. The key is shared as a QR code or an `opencookbook://` link that the owner shows or sends themselves.
-
-**When you share or add a shared key:**
-
-* Nothing new is collected. The QR code is made on the owner's device, and sharing it doesn't send anything to us.
-* Before making a code, and again when someone adds a shared key, Open Cookbook checks the key with Anthropic. Those checks are the only network requests, and they go only to Anthropic.
-* Each key in your list, your own or shared, is stored on your device in the iOS Keychain.
-* The app also saves a short description of each key on your device: whether it's yours or who shared it, and its last four characters, so Settings can tell the keys apart and errors can tell you who to ask. The full key is never stored outside the Keychain.
-* Anyone who has the QR code or link can use the key, so share it only with people you trust. You can remove any key in Settings at any time.
 
 ## Images in Recipes
 

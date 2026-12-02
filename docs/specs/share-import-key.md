@@ -1,6 +1,6 @@
 # Feature Specification: Share an Import Key by QR Code
 
-**Status**: Draft
+**Status**: Draft. Delivery by QR code is superseded by [share-import-key-cloudkit.md](share-import-key-cloudkit.md) (2026-12-01). Feature 7 (key list) still applies and ships in 1.0.10; everything else here was removed from PR #15 and is kept on `archive/share-import-key-qr`.
 **Priority**: P0 (Features 1, 2, 4, 5), P1 (Features 3, 6)
 **PRD Reference**: [docs/features/share-import-key.md](../features/share-import-key.md), sections 5–7
 **Author**: Claude Code
