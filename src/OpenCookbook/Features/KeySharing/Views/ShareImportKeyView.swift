@@ -10,10 +10,6 @@ import SwiftUI
 struct ShareImportKeyView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var viewModel: ShareImportKeyViewModel
-    @State private var showKey = false
-
-    // Force unwrap is safe: a fixed, valid URL literal.
-    private static let consoleURL = URL(string: "https://platform.claude.com")!
 
     init(viewModel: ShareImportKeyViewModel = ShareImportKeyViewModel()) {
         _viewModel = State(initialValue: viewModel)
@@ -21,8 +17,8 @@ struct ShareImportKeyView: View {
 
     var body: some View {
         Form {
-            setupSection
-            keySection
+            ShareKeySetupSection()
+            ShareKeyInputSection(viewModel: viewModel)
             createSection
         }
         .navigationTitle("Share an Import Key")
@@ -57,7 +53,35 @@ struct ShareImportKeyView: View {
         )
     }
 
-    private var setupSection: some View {
+    private var createSection: some View {
+        Section {
+            Button {
+                Task { await viewModel.createCode() }
+            } label: {
+                HStack {
+                    Text("Verify & Create Code")
+                    Spacer()
+                    if viewModel.state == .verifying {
+                        ProgressView()
+                    }
+                }
+            }
+            .disabled(!viewModel.canCreate)
+
+            if case .failed(let message) = viewModel.state {
+                Label(message, systemImage: "exclamationmark.circle")
+                    .foregroundStyle(.red)
+            }
+        }
+    }
+}
+
+/// The steps for making a capped workspace key, and the warning about main keys.
+private struct ShareKeySetupSection: View {
+    // Force unwrap is safe: a fixed, valid URL literal.
+    private static let consoleURL = URL(string: "https://platform.claude.com")!
+
+    var body: some View {
         Section {
             Text("1. In the Claude Console, create a workspace for this person.")
             Text("2. Set a monthly spend limit on it.")
@@ -73,8 +97,14 @@ struct ShareImportKeyView: View {
             Text("Before You Share")
         }
     }
+}
 
-    private var keySection: some View {
+/// The key to share and the owner's name.
+private struct ShareKeyInputSection: View {
+    @Bindable var viewModel: ShareImportKeyViewModel
+    @State private var showKey = false
+
+    var body: some View {
         Section {
             HStack {
                 // No .password content type: iOS shouldn't offer to save this key.
@@ -107,28 +137,6 @@ struct ShareImportKeyView: View {
                 Text(error).foregroundStyle(.red)
             } else {
                 Text("Your name is shown to the person you share with.")
-            }
-        }
-    }
-
-    private var createSection: some View {
-        Section {
-            Button {
-                Task { await viewModel.createCode() }
-            } label: {
-                HStack {
-                    Text("Verify & Create Code")
-                    Spacer()
-                    if viewModel.state == .verifying {
-                        ProgressView()
-                    }
-                }
-            }
-            .disabled(!viewModel.canCreate)
-
-            if case .failed(let message) = viewModel.state {
-                Label(message, systemImage: "exclamationmark.circle")
-                    .foregroundStyle(.red)
             }
         }
     }
