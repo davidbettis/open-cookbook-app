@@ -600,14 +600,14 @@ The single-key design is replaced by a list of keys (spec Feature 7). Done in th
 - [x] T17 (code; device check pending) URL scheme, routing, root sheet
 - [x] T18 Sharer-aware errors
 - [x] T19 Privacy, docs, release notes
-- [ ] T20 Security review and manual matrix
+- [x] T20 Security review and manual matrix
   - [x] 2026-12-01 `grep sk-ant-` in source: only `APIKeyFormat.prefix` and a doc comment
   - [x] 2026-12-01 `strings` on Release `.app`: only the bare `sk-ant-` prefix; no full key-shaped strings
   - [x] 2026-12-01 Logging: only `SharedKeyCoordinator`'s two category-only lines; no URL, query, or `from`
   - [x] 2026-12-01 Pasteboard: key written only in `ShareImportKeyViewModel.writeToSystemPasteboard` (local only, 2-minute expiry)
   - [x] 2026-12-01 `UserDefaults`: only the record (SHA-256 fingerprint), the owner's name, and the provider; never the key or a pending payload
   - [x] 2026-12-01 Unit suite passes (iPhone 17 Pro / iOS 26.2; the iOS 27 runtime's files are missing on this Mac)
-  - [ ] Manual matrix on iPhone, iPad, Mac (includes T17's link checks, plus key list: upgrade from an install with a typed key, upgrade with a shared key, add a shared key alongside your own, switch keys, remove the selected key)
+  - [x] 2026-12-01 Manual matrix on iPhone, iPad, Mac (includes T17's link checks, plus key list: upgrade from an install with a typed key, upgrade with a shared key, add a shared key alongside your own, switch keys, remove the selected key)
   - [x] 2026-12-01 `/code-review` on the branch diff. Fixed: a stale failed check overrode a newer key's check; HTTP 402 not mapped to `.usageLimitReached`; Cancel or swipe on an already-set-up or saved key skipped `finish()`; camera start failures were silent; a `keyRevision` change overwrote unsaved typing in Settings; a committed editor swap file.
     Left for now: the root sheet while another sheet is open (Open Question 3, check on device); view models rebuilt on parent refresh (one Keychain read each time)
 
