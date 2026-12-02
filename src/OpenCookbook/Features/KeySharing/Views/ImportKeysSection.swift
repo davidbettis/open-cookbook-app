@@ -28,7 +28,11 @@ struct ImportKeysSection: View {
     var body: some View {
         Section {
             ForEach(entries) { entry in
-                ImportKeyRow(entry: entry, isSelected: entry.id == selectedID) {
+                ImportKeyRow(
+                    entry: entry,
+                    addedLabel: addedLabels[entry.id] ?? "",
+                    isSelected: entry.id == selectedID
+                ) {
                     select(entry)
                 }
                 .swipeActions {
@@ -66,7 +70,7 @@ struct ImportKeysSection: View {
         .onAppear(perform: reload)
         .onChange(of: coordinator.keyRevision) { _, _ in reload() }
         .confirmationDialog(
-            "Remove \(entryToRemove?.displayName ?? "Key")?",
+            entryToRemove.map { "Remove \($0.displayName) (\($0.maskedKey))?" } ?? "Remove Key?",
             isPresented: Binding(
                 get: { entryToRemove != nil },
                 set: { if !$0 { entryToRemove = nil } }
@@ -90,6 +94,10 @@ struct ImportKeysSection: View {
         } message: {
             Text(removeError ?? "")
         }
+    }
+
+    private var addedLabels: [UUID: String] {
+        ImportKeyEntry.addedLabels(for: entries)
     }
 
     private var footerText: String {
@@ -140,6 +148,8 @@ struct ImportKeysSection: View {
 /// One key: its name, masked value, and a checkmark when imports use it.
 private struct ImportKeyRow: View {
     let entry: ImportKeyEntry
+    /// "Added Dec 1, 2026", with the time when needed to tell keys apart.
+    let addedLabel: String
     let isSelected: Bool
     let onSelect: () -> Void
 
@@ -151,6 +161,9 @@ private struct ImportKeyRow: View {
                         .foregroundStyle(.primary)
                     Text(entry.maskedKey)
                         .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                    Text(addedLabel)
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 Spacer()

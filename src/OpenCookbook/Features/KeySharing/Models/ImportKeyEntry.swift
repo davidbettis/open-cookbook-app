@@ -39,6 +39,23 @@ struct ImportKeyEntry: Codable, Identifiable, Equatable, Sendable {
     }
 }
 
+extension ImportKeyEntry {
+    /// "Added Dec 1, 2026" for each entry, with the time ("Added Dec 1, 2026 at 3:05 PM")
+    /// when another entry was added the same day, so similar keys can be told apart.
+    static func addedLabels(
+        for entries: [ImportKeyEntry],
+        calendar: Calendar = .current
+    ) -> [UUID: String] {
+        let countsByDay = Dictionary(grouping: entries) { calendar.startOfDay(for: $0.addedAt) }
+            .mapValues(\.count)
+        return Dictionary(uniqueKeysWithValues: entries.map { entry in
+            let sharesDay = (countsByDay[calendar.startOfDay(for: entry.addedAt)] ?? 0) > 1
+            let date = entry.addedAt.formatted(date: .abbreviated, time: sharesDay ? .shortened : .omitted)
+            return (entry.id, "Added \(date)")
+        })
+    }
+}
+
 /// Everything ImportKeyStore keeps in UserDefaults, stored as one value so the
 /// list and the selection can't get out of step.
 struct ImportKeyList: Codable, Equatable, Sendable {
