@@ -88,7 +88,7 @@ The QR version is unreleased: main is on 1.0.9, and 1.0.10 only exists on this b
   4. If it's already in the list, go to the existing already-added states (AC-7.4).
   5. Otherwise verify the key with Anthropic, then `store.add(key, source: .shared(from: owner))`, set `importProvider = "claude"`, and call `keyDidChange()`.
   6. Show the success state.
-- [ ] AC-C.6: After the key is saved, or found to be already listed, the recipient leaves the share by deleting the `CKShare` from their shared database. This is best effort: a failure is logged, not shown. Leaving only undoes accepting: the person stays invited and can open the same link again (Phase 0, 2026-12-02). Making the link single-use is the owner's job (AC-D.3).
+- [ ] AC-C.6 (revised 2026-12-02): The recipient does **not** leave the share. Leaving sets their status back to *pending*, so the owner's app couldn't tell the key had been received (Phase 0). The share stays accepted until the owner's app deletes the record (AC-D.3), which ends access to the link for everyone.
 - [ ] AC-C.7: If the record's `expiresAt` is in the past, the sheet shows "This invitation has expired. Ask {owner} to send a new one." and nothing is saved.
 - [ ] AC-C.8: Errors:
 
@@ -106,7 +106,7 @@ The QR version is unreleased: main is on 1.0.9, and 1.0.10 only exists on this b
 - [ ] AC-D.1: The Share Access section lists a **Shared With** row for each share in the local log: the recipient's name, the masked key, the date, and a status of *Waiting*, *Received* or *Expired*.
 - [ ] AC-D.2: Swiping a *Waiting* row offers **Cancel Invitation**, which deletes the record (and with it the share). For *Received* rows, the action is **Remove from List** and the footer says "To turn off their access, disable this key in the Claude Console", with a link to the Console.
 - [ ] AC-D.3: Each time Settings appears and the app comes to the foreground, the owner's app refreshes its shares from the `KeyShares` zone:
-  - If any participant other than the owner is `.accepted`, or the recipient has left the share, the log is marked *Received* and the record is deleted.
+  - If any participant other than the owner is `.accepted`, the log is marked *Received* and the record is deleted. (A participant who leaves goes back to `.pending`, which is why the recipient doesn't leave.)
   - Shares with no invited participants after 1 hour (the share sheet was dismissed) are deleted, and their log entry is removed.
   - Shares past `expiresAt` (7 days) are deleted and marked *Expired*.
 - [ ] AC-D.4: The log is a non-secret list in `UserDefaults` (`keyShareLog`): id, record name, recipient name, masked key, fingerprint, created date, and status. It never holds the key.
@@ -133,7 +133,7 @@ KeyShareService.createShare ──► owner private DB         ▼
      │ refresh(): accepted/expired → delete               │ Add Key
      │                                                    ▼
 ShareAccessSection (Shared With log)               KeyShareService.accept ─► shared DB fetch
-                                                    → verify → ImportKeyStore.add → leave share
+                                                    → verify → ImportKeyStore.add
 ```
 
 ### CloudKit layout
@@ -149,7 +149,7 @@ ShareAccessSection (Shared With log)               KeyShareService.accept ─►
 | `expiresAt` | plain `Date` | Checked on both sides. |
 
 - **Share:** `CKShare(rootRecord:)` with `publicPermission = .none` and title `"Recipe import from {from}"`. The share sheet's options are limited with `CKAllowedSharingOptions(allowedParticipantPermissionOptions: .readOnly, allowedParticipantAccessOptions: .specifiedRecipientsOnly)`, so the owner can't make it open to anyone with the link.
-- **Recipient:** reads through `sharedCloudDatabase`, then deletes the share record there to leave.
+- **Recipient:** reads through `sharedCloudDatabase` and stays in the share, so the owner sees it as accepted (AC-C.6).
 - **Schema:** the record type must be deployed to the Production environment in the CloudKit Console before any TestFlight or App Store build. See Phase 5.
 
 ### Services
@@ -166,8 +166,6 @@ protocol KeySharing {
     func cancel(logID: UUID) async throws(KeyShareError)
     /// Recipient: accept, fetch root record, decode. Doesn't touch the key list.
     func receive(_ share: IncomingShare) async throws(KeyShareError) -> SharedKeyPayload
-    /// Recipient: best-effort leave.
-    func leave(_ share: IncomingShare) async
 }
 
 /// What the coordinator holds. Wraps CKShare.Metadata, which tests can't build,
@@ -222,7 +220,7 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
 | View model | Change |
 |---|---|
 | `ShareImportKeyViewModel` | Adds `checklist: [Bool]` (3), `recipientName`, and `duplicateShareWarning`. `canShare` requires the checklist, the recipient name, a valid key format, and an available account. QR state is replaced by `state: editing, verifying, readyToShare(KeyShareItem), failed`. `clear()` is kept. |
-| `ConfirmSharedKeyViewModel` | Takes an `IncomingShare` and `KeySharing`. Adds a `.receiving` state before verifying. The masked key and the already-added check happen after `receive`. `leave` runs after `.saved` and after the already-added states finish. |
+| `ConfirmSharedKeyViewModel` | Takes an `IncomingShare` and `KeySharing`. Adds a `.receiving` state before verifying. The masked key and the already-added check happen after `receive`. It never leaves the share (AC-C.6). |
 | `ShareAccessViewModel` (new) | Holds the log rows, `refresh()`, `cancel(_:)` and `removeFromList(_:)`. |
 | `SharedKeyCoordinator` | `pendingPayload` becomes `pendingShare: IncomingShare?`. `handle(_ url:)` is removed, along with `linkError` and its alert. The host stack and `keyRevision` are kept. |
 
@@ -262,7 +260,7 @@ Unit tests use Swift Testing with `FakeKeySharing`, `InMemorySecretStorage` and 
 | File | Covers |
 |---|---|
 | `ShareImportKeyViewModelTests` | Checklist gating; recipient required; own-key dialog; duplicate-share warning; verify failure creates nothing; no-account state; `clear()` |
-| `ConfirmSharedKeyViewModelTests` | Cancel doesn't call `receive`; Add Key → receive → verify → add → leave; already listed → existing choice states plus leave; expired; each `KeyShareError` message; cancelled during receive or verify writes nothing; owner name fallbacks |
+| `ConfirmSharedKeyViewModelTests` | Cancel doesn't call `receive`; Add Key → receive → verify → add, never leaving the share; already listed → existing choice states; expired; each `KeyShareError` message; cancelled during receive or verify writes nothing; owner name fallbacks |
 | `ShareAccessViewModelTests` | Log rows; cancel deletes and drops the row; Received rows show the Console note |
 | `KeyShareLogTests` | Encode, decode and corrupt-data handling, like `ImportKeyStoreTests` |
 | `CloudKitKeySharingTests` | `CKError` → `KeyShareError` mapping; record ↔ payload encoding (with `CKRecord` built in memory, no network) |
@@ -312,7 +310,9 @@ Unit tests use Swift Testing with `FakeKeySharing`, `InMemorySecretStorage` and 
 - **Add Access** adds people to the share and closes the sheet without sending anything. The owner then has to send the link another way. The real screen should steer owners toward picking Messages or Mail in the sheet.
 - The link sent through Gmail (after **Add Access**) opened the app on the recipient's device, which accepted the share and read the encrypted secret.
 - After **Leave Share**, the recipient could open the same link and read the secret again. Leaving removes the acceptance, not the invitation, so this is expected; only the owner deleting the record ends access to the link. The test screen now shows whether leaving succeeded, and the owner's **My Invitations** list shows each invited person's status, to confirm what the owner's app can detect for AC-D.3.
-- Still to check: the owner name and pre-accept readability shown on the receiving device; what **My Invitations** shows after accepting and after leaving; cold launch; a forwarded link on a third account; leaving, then reopening the link; Mac; a device without the app; opening a recipe file from Files.
+- **My Invitations** on the owner's device: *pending* after sharing, *accepted* after the recipient accepts, and back to *pending* after they leave. So the recipient must not leave (AC-C.6 revised), or the owner can't detect pickup.
+- After the owner deleted the invitation (**Delete All My Test Invitations**), the recipient could no longer open the link. Deleting the record after acceptance makes the link single-use (AC-D.3).
+- Still to check: the owner name and pre-accept readability shown on the receiving device; cold launch; a forwarded link on a third account; leaving, then reopening the link; Mac; a device without the app; opening a recipe file from Files.
 
 ## Open Questions
 
