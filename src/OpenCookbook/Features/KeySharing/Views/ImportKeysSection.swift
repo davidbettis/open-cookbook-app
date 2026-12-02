@@ -10,6 +10,9 @@ import SwiftUI
 /// Destinations pushed from Settings.
 enum SettingsRoute: Hashable {
     case addOwnKey
+    #if DEBUG
+    case cloudKitSpike
+    #endif
 }
 
 /// Lists the person's keys, marks the one imports use, and offers ways to add more.

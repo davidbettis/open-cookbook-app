@@ -77,6 +77,11 @@ struct SettingsView: View {
 
                 if importProvider == "claude" {
                     ImportKeysSection(keyStore: keyStore)
+                    #if DEBUG
+                    Section("Debug") {
+                        NavigationLink("CloudKit Sharing Test", value: SettingsRoute.cloudKitSpike)
+                    }
+                    #endif
                 }
 
                 #if DEBUG
@@ -158,6 +163,10 @@ struct SettingsView: View {
                 switch route {
                 case .addOwnKey:
                     AddOwnKeyView()
+                #if DEBUG
+                case .cloudKitSpike:
+                    CloudKitSpikeView()
+                #endif
                 }
             }
             .alert("Error Loading Samples", isPresented: $showSampleLoadError) {

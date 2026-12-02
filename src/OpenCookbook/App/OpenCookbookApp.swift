@@ -9,6 +9,7 @@ import SwiftUI
 
 @main
 struct OpenCookbookApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var folderManager = FolderManager()
     @State private var sharedKeyCoordinator = SharedKeyCoordinator()
     @State private var showError: FolderError?
@@ -29,8 +30,15 @@ struct OpenCookbookApp: App {
                     OnboardingView(folderManager: folderManager) { }
                 }
             }
+            #if DEBUG
+            .sheet(item: $sharedKeyCoordinator.pendingShare) { share in
+                CloudKitSpikeReceiveView(share: share)
+            }
+            #endif
             .environment(sharedKeyCoordinator)
             .onAppear {
+                sharedKeyCoordinator.becomeCurrent()
+
                 // Load saved folder on launch
                 do {
                     try folderManager.loadSavedFolder()
