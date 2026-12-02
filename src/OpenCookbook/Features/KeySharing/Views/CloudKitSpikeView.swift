@@ -37,6 +37,8 @@ struct CloudKitSpikeView: View {
     @State private var secret = "spike-" + String(UUID().uuidString.prefix(8))
     @State private var fromName = "Spike Tester"
     @State private var cleanupMessage: String?
+    @State private var outgoing: [OutgoingShare] = []
+    @State private var outgoingError: String?
 
     private let sharing = CloudKitKeySharing()
 
@@ -66,11 +68,36 @@ struct CloudKitSpikeView: View {
             }
 
             Section {
+                ForEach(outgoing) { share in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(share.title)
+                        Text(share.created?.formatted(date: .abbreviated, time: .shortened) ?? "–")
+                            .font(.caption).foregroundStyle(.secondary)
+                        if share.invitees.isEmpty {
+                            Text("No one invited").font(.caption).foregroundStyle(.secondary)
+                        }
+                        ForEach(share.invitees, id: \.self) { invitee in
+                            Text("\(invitee.name): \(invitee.status)").font(.caption)
+                        }
+                    }
+                }
+                if let outgoingError {
+                    Text(outgoingError).foregroundStyle(.red)
+                }
+                Button("Refresh") { Task { await loadOutgoing() } }
+            } header: {
+                Text("My Invitations")
+            } footer: {
+                Text("Shows what the owner's app can see: who is invited and whether they accepted or left.")
+            }
+
+            Section {
                 Button("Delete All My Test Invitations", role: .destructive) {
                     Task {
                         do {
                             try await sharing.deleteAllOutgoing()
                             cleanupMessage = "Deleted."
+                            await loadOutgoing()
                         } catch {
                             cleanupMessage = error.localizedDescription
                         }
@@ -91,6 +118,16 @@ struct CloudKitSpikeView: View {
             case .temporarilyUnavailable: "Temporarily unavailable"
             default: "Unknown"
             }
+            await loadOutgoing()
+        }
+    }
+
+    private func loadOutgoing() async {
+        do {
+            outgoing = try await sharing.outgoingShares()
+            outgoingError = nil
+        } catch {
+            outgoingError = error.localizedDescription
         }
     }
 }
@@ -104,7 +141,7 @@ struct CloudKitSpikeReceiveView: View {
     @State private var received: String?
     @State private var errorMessage: String?
     @State private var isWorking = false
-    @State private var leftShare = false
+    @State private var leaveResult: String?
 
     private let sharing = CloudKitKeySharing()
 
@@ -134,15 +171,21 @@ struct CloudKitSpikeReceiveView: View {
 
                 if received != nil {
                     Section {
-                        Button(leftShare ? "Left the Share" : "Leave Share") {
+                        Button("Leave Share") {
                             Task {
-                                await sharing.leave(share)
-                                leftShare = true
+                                if let error = await sharing.leave(share) {
+                                    leaveResult = "Couldn't leave: \(error.localizedDescription)"
+                                } else {
+                                    leaveResult = "Left the share."
+                                }
                             }
                         }
-                        .disabled(leftShare)
+                        .disabled(leaveResult != nil)
+                        if let leaveResult {
+                            Text(leaveResult).foregroundStyle(.secondary)
+                        }
                     } footer: {
-                        Text("After leaving, the owner's record stays in their iCloud; opening the link again should say it isn't available.")
+                        Text("Leaving undoes accepting. You stay invited, so the same link works again until the owner deletes the invitation. Check the owner's My Invitations list to see your status after leaving.")
                     }
                 }
             }

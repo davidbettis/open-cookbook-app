@@ -31,6 +31,42 @@ struct IncomingShare: Identifiable {
     }
 }
 
+/// One of the owner's invitations, as CloudKit reports it.
+struct OutgoingShare: Identifiable, Sendable {
+    struct Invitee: Sendable, Hashable {
+        let name: String
+        let status: String
+    }
+
+    let id: String
+    let title: String
+    let created: Date?
+    let invitees: [Invitee]
+
+    init(share: CKShare) {
+        id = share.recordID.recordName
+        title = (share[CKShare.SystemFieldKey.title] as? String) ?? "Untitled"
+        created = share.creationDate
+        invitees = share.participants
+            .filter { $0.role != .owner }
+            .map { participant in
+                let identity = participant.userIdentity
+                let name = identity.nameComponents.map { PersonNameComponentsFormatter().string(from: $0) }
+                    .flatMap { $0.isEmpty ? nil : $0 }
+                    ?? identity.lookupInfo?.emailAddress
+                    ?? identity.lookupInfo?.phoneNumber
+                    ?? "Unknown"
+                let status = switch participant.acceptanceStatus {
+                case .pending: "pending"
+                case .accepted: "accepted"
+                case .removed: "removed"
+                default: "unknown"
+                }
+                return Invitee(name: name, status: status)
+            }
+    }
+}
+
 /// The contents of a shared-key record.
 struct SharedKeyRecordContents: Sendable {
     let key: String
@@ -159,6 +195,30 @@ struct CloudKitKeySharing: Sendable {
         }
     }
 
+    /// The owner's invitations and where each invited person stands.
+    func outgoingShares() async throws(KeyShareError) -> [OutgoingShare] {
+        var shares: [OutgoingShare] = []
+        var token: CKServerChangeToken?
+        do {
+            var moreComing = true
+            while moreComing {
+                let changes = try await container.privateCloudDatabase.recordZoneChanges(inZoneWith: Self.zoneID, since: token)
+                for (_, result) in changes.modificationResultsByID {
+                    guard case .success(let modification) = result,
+                          let share = modification.record as? CKShare else { continue }
+                    shares.append(OutgoingShare(share: share))
+                }
+                token = changes.changeToken
+                moreComing = changes.moreComing
+            }
+        } catch let error as CKError where error.code == .zoneNotFound {
+            return []
+        } catch {
+            throw KeyShareError.from(error)
+        }
+        return shares.sorted { ($0.created ?? .distantPast) > ($1.created ?? .distantPast) }
+    }
+
     // MARK: - Recipient
 
     /// Tries to read the record before accepting the share. Returns nil when
@@ -195,13 +255,19 @@ struct CloudKitKeySharing: Sendable {
         }
     }
 
-    /// Removes this person from the share. Best effort: failures are logged.
-    func leave(_ share: IncomingShare) async {
+    /// Undoes this person's acceptance of the share. They stay invited, so the
+    /// same link can be accepted again; only the owner can end that.
+    /// Best effort: failures are logged and returned for the caller to show or ignore.
+    @discardableResult
+    func leave(_ share: IncomingShare) async -> KeyShareError? {
         do {
             _ = try await container.sharedCloudDatabase.deleteRecord(withID: share.metadata.share.recordID)
             logger.info("Left a key share")
+            return nil
         } catch {
-            logger.error("Couldn't leave a key share: \(KeyShareError.from(error).logLabel, privacy: .public)")
+            let mapped = KeyShareError.from(error)
+            logger.error("Couldn't leave a key share: \(mapped.logLabel, privacy: .public)")
+            return mapped
         }
     }
 

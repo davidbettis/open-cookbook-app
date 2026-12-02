@@ -88,7 +88,7 @@ The QR version is unreleased: main is on 1.0.9, and 1.0.10 only exists on this b
   4. If it's already in the list, go to the existing already-added states (AC-7.4).
   5. Otherwise verify the key with Anthropic, then `store.add(key, source: .shared(from: owner))`, set `importProvider = "claude"`, and call `keyDidChange()`.
   6. Show the success state.
-- [ ] AC-C.6: After the key is saved, or found to be already listed, the recipient leaves the share by deleting the `CKShare` from their shared database. This is best effort: a failure is logged, not shown.
+- [ ] AC-C.6: After the key is saved, or found to be already listed, the recipient leaves the share by deleting the `CKShare` from their shared database. This is best effort: a failure is logged, not shown. Leaving only undoes accepting: the person stays invited and can open the same link again (Phase 0, 2026-12-02). Making the link single-use is the owner's job (AC-D.3).
 - [ ] AC-C.7: If the record's `expiresAt` is in the past, the sheet shows "This invitation has expired. Ask {owner} to send a new one." and nothing is saved.
 - [ ] AC-C.8: Errors:
 
@@ -311,7 +311,8 @@ Unit tests use Swift Testing with `FakeKeySharing`, `InMemorySecretStorage` and 
 - Messages didn't appear in the iPad's sheet; Mail, Gmail and other apps did. Cause: iMessage isn't set up on that iPad (Messages → Sign In is greyed out). The owner screen's hint should not assume Messages: "Send it with Messages or Mail." Still to check how sending from an iPhone through Messages behaves.
 - **Add Access** adds people to the share and closes the sheet without sending anything. The owner then has to send the link another way. The real screen should steer owners toward picking Messages or Mail in the sheet.
 - The link sent through Gmail (after **Add Access**) opened the app on the recipient's device, which accepted the share and read the encrypted secret.
-- Still to check: the owner name and pre-accept readability shown on the receiving device; cold launch; a forwarded link on a third account; leaving, then reopening the link; Mac; a device without the app; opening a recipe file from Files.
+- After **Leave Share**, the recipient could open the same link and read the secret again. Leaving removes the acceptance, not the invitation, so this is expected; only the owner deleting the record ends access to the link. The test screen now shows whether leaving succeeded, and the owner's **My Invitations** list shows each invited person's status, to confirm what the owner's app can detect for AC-D.3.
+- Still to check: the owner name and pre-accept readability shown on the receiving device; what **My Invitations** shows after accepting and after leaving; cold launch; a forwarded link on a third account; leaving, then reopening the link; Mac; a device without the app; opening a recipe file from Files.
 
 ## Open Questions
 
