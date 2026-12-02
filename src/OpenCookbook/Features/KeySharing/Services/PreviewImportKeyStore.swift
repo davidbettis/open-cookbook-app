@@ -14,10 +14,13 @@ final class InMemorySecretStorage: SecretStorage {
     var items: [String: String] = [:]
     /// When set, every write throws this error.
     var writeError: KeychainService.KeychainError?
+    /// When set, every read throws this error.
+    var readError: KeychainService.KeychainError?
     private(set) var writeCount = 0
 
     func read(account: String) throws(KeychainService.KeychainError) -> String? {
-        items[account]
+        if let readError { throw readError }
+        return items[account]
     }
 
     func save(account: String, value: String) throws(KeychainService.KeychainError) {

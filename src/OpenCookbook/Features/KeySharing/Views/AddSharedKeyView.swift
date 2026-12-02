@@ -10,7 +10,6 @@ import SwiftUI
 
 struct AddSharedKeyView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
     @State private var viewModel: AddSharedKeyViewModel
     @State private var photoItem: PhotosPickerItem?
     @State private var showFileImporter = false
@@ -30,7 +29,7 @@ struct AddSharedKeyView: View {
             }
 
             if viewModel.canScanLive {
-                scanSection
+                SharedKeyScanSection(viewModel: viewModel)
             }
 
             Section {
@@ -40,15 +39,7 @@ struct AddSharedKeyView: View {
                     ProgressView("Reading the code…")
                 }
                 if let error = viewModel.error {
-                    Label(error.errorDescription ?? "Something went wrong.", systemImage: "exclamationmark.circle")
-                        .foregroundStyle(.red)
-                    if error == .cameraPermissionDenied {
-                        Button("Open Settings") {
-                            if let url = URL(string: UIApplication.openSettingsURLString) {
-                                openURL(url)
-                            }
-                        }
-                    }
+                    SharedKeyErrorRows(error: error)
                 }
             } footer: {
                 Text(isMac
@@ -80,7 +71,40 @@ struct AddSharedKeyView: View {
     }
 
     @ViewBuilder
-    private var scanSection: some View {
+    private var chooseImageButton: some View {
+        if isMac {
+            Button {
+                showFileImporter = true
+            } label: {
+                Label("Choose Image…", systemImage: "photo")
+            }
+        } else {
+            PhotosPicker(selection: $photoItem, matching: .images) {
+                Label("Choose Image…", systemImage: "photo")
+            }
+        }
+    }
+
+    private func loadPhoto(_ item: PhotosPickerItem) async {
+        guard let data = try? await item.loadTransferable(type: Data.self) else {
+            viewModel.error = .imageUnreadable
+            return
+        }
+        await viewModel.handleImageData(data)
+    }
+
+    private func closeIfFinished() {
+        if didFinish {
+            dismiss()
+        }
+    }
+}
+
+/// The live scanner, or the button that starts it.
+private struct SharedKeyScanSection: View {
+    let viewModel: AddSharedKeyViewModel
+
+    var body: some View {
         Section {
             if viewModel.isScanning {
                 QRScannerView(
@@ -107,33 +131,22 @@ struct AddSharedKeyView: View {
             Text("Point the camera at the code on the other person's screen.")
         }
     }
+}
 
-    @ViewBuilder
-    private var chooseImageButton: some View {
-        if isMac {
-            Button {
-                showFileImporter = true
-            } label: {
-                Label("Choose Image…", systemImage: "photo")
+/// What went wrong, with a way to fix camera access when it's been turned off.
+private struct SharedKeyErrorRows: View {
+    @Environment(\.openURL) private var openURL
+    let error: SharedKeyError
+
+    var body: some View {
+        Label(error.errorDescription ?? "Something went wrong.", systemImage: "exclamationmark.circle")
+            .foregroundStyle(.red)
+        if error == .cameraPermissionDenied {
+            Button("Open Settings") {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    openURL(url)
+                }
             }
-        } else {
-            PhotosPicker(selection: $photoItem, matching: .images) {
-                Label("Choose Image…", systemImage: "photo")
-            }
-        }
-    }
-
-    private func loadPhoto(_ item: PhotosPickerItem) async {
-        guard let data = try? await item.loadTransferable(type: Data.self) else {
-            viewModel.error = .imageUnreadable
-            return
-        }
-        await viewModel.handleImageData(data)
-    }
-
-    private func closeIfFinished() {
-        if didFinish {
-            dismiss()
         }
     }
 }

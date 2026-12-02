@@ -67,6 +67,10 @@ struct AddOwnKeyView: View {
     }
 
     private func startAdd() {
+        // Return can be pressed again during a check; keep the running task so
+        // leaving the screen cancels the check that's actually in progress.
+        guard viewModel.canAdd else { return }
+        addTask?.cancel()
         addTask = Task { await viewModel.add() }
     }
 }

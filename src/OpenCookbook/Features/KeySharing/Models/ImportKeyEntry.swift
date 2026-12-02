@@ -61,4 +61,20 @@ extension ImportKeyEntry {
 struct ImportKeyList: Codable, Equatable, Sendable {
     var entries: [ImportKeyEntry] = []
     var selectedID: UUID?
+    /// The key stored before the list existed has been moved in (or there wasn't one).
+    var legacyMigrated = false
+
+    init(entries: [ImportKeyEntry] = [], selectedID: UUID? = nil, legacyMigrated: Bool = false) {
+        self.entries = entries
+        self.selectedID = selectedID
+        self.legacyMigrated = legacyMigrated
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        entries = try container.decodeIfPresent([ImportKeyEntry].self, forKey: .entries) ?? []
+        selectedID = try container.decodeIfPresent(UUID.self, forKey: .selectedID)
+        // Lists saved before this flag existed retry the move; it's harmless when there's nothing to move.
+        legacyMigrated = try container.decodeIfPresent(Bool.self, forKey: .legacyMigrated) ?? false
+    }
 }

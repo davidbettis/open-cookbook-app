@@ -23,12 +23,18 @@ final class SharedKeyCoordinator {
     /// Increments whenever the stored key changes, so views showing it can reload.
     private(set) var keyRevision = 0
 
-    /// Takes import-key links and leaves everything else (such as recipe files)
-    /// to the caller.
+    /// Takes every `opencookbook://` link and leaves everything else (such as
+    /// recipe files) to the caller.
     ///
-    /// - Returns: true if the URL was an import-key link, valid or not.
+    /// - Returns: true if the URL used the app's scheme, valid or not.
     func handle(_ url: URL) -> Bool {
-        guard SharedKeyPayload.isShareKeyURL(url) else { return false }
+        guard url.scheme?.lowercased() == SharedKeyPayload.scheme else { return false }
+        guard SharedKeyPayload.isShareKeyURL(url) else {
+            // An unknown route (a mistyped link, or one from a newer version).
+            linkError = .notAShareCode
+            logger.info("Received app link: unknown route")
+            return true
+        }
 
         // Never log the URL: it contains the key.
         do {
@@ -40,6 +46,24 @@ final class SharedKeyCoordinator {
             logger.info("Received import-key link: rejected (\(Self.logCategory(for: error), privacy: .public))")
         }
         return true
+    }
+
+    // MARK: - Presentation hosts
+
+    /// Views that can show the confirmation sheet, in the order they appeared.
+    /// SwiftUI can't show a sheet from a view that's already showing one, so only
+    /// the newest host (the one on top) presents.
+    private(set) var hosts: [UUID] = []
+
+    var activeHost: UUID? { hosts.last }
+
+    func registerHost(_ id: UUID) {
+        hosts.removeAll { $0 == id }
+        hosts.append(id)
+    }
+
+    func unregisterHost(_ id: UUID) {
+        hosts.removeAll { $0 == id }
     }
 
     /// Call after the stored key is added, replaced, or removed.

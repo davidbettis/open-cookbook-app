@@ -23,7 +23,6 @@ struct ImportKeysSection: View {
     @State private var selectedID: UUID?
     @State private var entryToRemove: ImportKeyEntry?
     @State private var reviewPayload: SharedKeyPayload?
-    @State private var removeError: String?
 
     var body: some View {
         Section {
@@ -65,62 +64,22 @@ struct ImportKeysSection: View {
         } header: {
             Text("Claude Keys")
         } footer: {
-            Text(footerText)
+            Text(ImportKeysText.footer(entries: entries, selectedID: selectedID))
         }
         .onAppear(perform: reload)
         .onChange(of: coordinator.keyRevision) { _, _ in reload() }
-        .confirmationDialog(
-            entryToRemove.map { "Remove \($0.displayName) (\($0.maskedKey))?" } ?? "Remove Key?",
-            isPresented: Binding(
-                get: { entryToRemove != nil },
-                set: { if !$0 { entryToRemove = nil } }
-            ),
-            titleVisibility: .visible,
-            presenting: entryToRemove
-        ) { entry in
-            Button("Remove Key", role: .destructive) { remove(entry) }
-            Button("Cancel", role: .cancel) {}
-        } message: { entry in
-            Text(removeMessage(for: entry))
-        }
+        .modifier(RemoveKeyConfirmation(
+            entry: $entryToRemove,
+            message: { ImportKeysText.removeMessage(for: $0, entries: entries, selectedID: selectedID) },
+            onRemove: remove
+        ))
         .sheet(item: $reviewPayload) { payload in
             ConfirmSharedKeyView(payload: payload)
-        }
-        .alert("Couldn't Remove Key", isPresented: Binding(
-            get: { removeError != nil },
-            set: { if !$0 { removeError = nil } }
-        )) {
-            Button("OK") { removeError = nil }
-        } message: {
-            Text(removeError ?? "")
         }
     }
 
     private var addedLabels: [UUID: String] {
         ImportKeyEntry.addedLabels(for: entries)
-    }
-
-    private var footerText: String {
-        if entries.isEmpty {
-            return "Open Cookbook uses Claude to import recipes from websites and photos. Add your own key, or add one someone shared with you."
-        }
-        if selectedID == nil {
-            return "Tap a key to use it for imports."
-        }
-        if let selected = entries.first(where: { $0.id == selectedID }), case .shared(let from) = selected.source {
-            return "Imports are billed to \(from ?? "the person who shared this key"). Tap another key to switch."
-        }
-        return "Imports use the checked key. Tap another key to switch."
-    }
-
-    private func removeMessage(for entry: ImportKeyEntry) -> String {
-        guard entry.id == selectedID else {
-            return "You can add it again later."
-        }
-        let otherOwnKey = entries.contains { $0.id != entry.id && $0.source == .own }
-        return otherOwnKey
-            ? "Imports will switch to your newest own key."
-            : "You won't be able to import recipes until you choose another key."
     }
 
     private func reload() {
@@ -135,13 +94,58 @@ struct ImportKeysSection: View {
     }
 
     private func remove(_ entry: ImportKeyEntry) {
-        do {
-            try keyStore.remove(id: entry.id)
-        } catch {
-            removeError = error.localizedDescription
-        }
-        // The list changes even if the Keychain delete failed.
+        keyStore.remove(id: entry.id)
         coordinator.keyDidChange()
+    }
+}
+
+/// Asks before removing a key, naming it by its masked value.
+private struct RemoveKeyConfirmation: ViewModifier {
+    @Binding var entry: ImportKeyEntry?
+    let message: (ImportKeyEntry) -> String
+    let onRemove: (ImportKeyEntry) -> Void
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(
+            entry.map { "Remove \($0.displayName) (\($0.maskedKey))?" } ?? "Remove Key?",
+            isPresented: Binding(
+                get: { entry != nil },
+                set: { if !$0 { entry = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: entry
+        ) { entry in
+            Button("Remove Key", role: .destructive) { onRemove(entry) }
+            Button("Cancel", role: .cancel) {}
+        } message: { entry in
+            Text(message(entry))
+        }
+    }
+}
+
+/// Text for the Claude Keys section, kept apart from the view so it can be tested.
+enum ImportKeysText {
+    static func footer(entries: [ImportKeyEntry], selectedID: UUID?) -> String {
+        if entries.isEmpty {
+            return "Open Cookbook uses Claude to import recipes from websites and photos. Add your own key, or add one someone shared with you."
+        }
+        guard let selected = entries.first(where: { $0.id == selectedID }) else {
+            return "Tap a key to use it for imports."
+        }
+        if case .shared(let from) = selected.source {
+            return "Imports are billed to \(from ?? "the person who shared this key"). Tap another key to switch."
+        }
+        return "Imports use the checked key. Tap another key to switch."
+    }
+
+    static func removeMessage(for entry: ImportKeyEntry, entries: [ImportKeyEntry], selectedID: UUID?) -> String {
+        guard entry.id == selectedID else {
+            return "You can add it again later."
+        }
+        let otherOwnKey = entries.contains { $0.id != entry.id && $0.source == .own }
+        return otherOwnKey
+            ? "Imports will switch to your newest own key."
+            : "You won't be able to import recipes until you choose another key."
     }
 }
 

@@ -208,6 +208,7 @@ struct RecipeListView: View {
                     tagFrequencies: RecipeSearchService.computeTagFrequencies(from: viewModel.recipeStore.recipes),
                     onSave: { _ in viewModel.syncSearchService() }
                 )
+                .sharedKeyHost()
             }
             .fullScreenCover(item: $importedFormViewModel) { formVM in
                 RecipeFormView(
@@ -216,12 +217,14 @@ struct RecipeListView: View {
                     tagFrequencies: RecipeSearchService.computeTagFrequencies(from: viewModel.recipeStore.recipes),
                     onSave: { _ in viewModel.syncSearchService() }
                 )
+                .sharedKeyHost()
             }
             .sheet(item: $importSource) { source in
                 ImportRecipeView(
                     initialSource: source,
                     tagPrompt: RecipeSearchService.tagFrequencyPrompt(from: viewModel.recipeStore.recipes)
                 )
+                .sharedKeyHost()
             }
             .onReceive(NotificationCenter.default.publisher(for: .importRecipeCompleted)) { notification in
                 guard let markdown = notification.userInfo?["markdown"] as? String else { return }
@@ -277,6 +280,7 @@ struct RecipeListView: View {
                         handleBulkResult(viewModel.bulkAddTags(tags), verb: "Added", tagCount: tags.count)
                     }
                 )
+                .sharedKeyHost()
             }
             .sheet(isPresented: $showBulkRemoveTags) {
                 BulkTagRemoveView(
@@ -286,6 +290,7 @@ struct RecipeListView: View {
                         handleBulkResult(viewModel.bulkRemoveTags(tags), verb: "Removed", tagCount: tags.count)
                     }
                 )
+                .sharedKeyHost()
             }
             .toast(isPresented: $showToast, message: toastMessage, style: toastStyle)
             .onChange(of: viewModel.recipeStore.recipes) { _, _ in

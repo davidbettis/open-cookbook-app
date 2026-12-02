@@ -37,16 +37,49 @@ struct SharedKeyCoordinatorTests {
         #expect(coordinator.linkError == .malformed)
     }
 
-    @Test("Recipe files and other links are left to the caller", arguments: [
+    @Test("Recipe files and other apps' links are left to the caller", arguments: [
         URL(fileURLWithPath: "/tmp/Cookies.recipe.md"),
-        URL(string: "https://example.com/recipe")!,
-        URL(string: "opencookbook://something-else")!
+        URL(string: "https://example.com/recipe")!
     ])
     func otherURLs(url: URL) {
         let coordinator = SharedKeyCoordinator()
         #expect(!coordinator.handle(url))
         #expect(coordinator.pendingPayload == nil)
         #expect(coordinator.linkError == nil)
+    }
+
+    @Test("Unknown app links are taken and reported, never treated as files", arguments: [
+        URL(string: "opencookbook://something-else")!,
+        URL(string: "OpenCookbook://importkey?v=1")!
+    ])
+    func unknownAppLinks(url: URL) {
+        let coordinator = SharedKeyCoordinator()
+        #expect(coordinator.handle(url))
+        #expect(coordinator.pendingPayload == nil)
+        #expect(coordinator.linkError == .notAShareCode)
+    }
+
+    @Test("Only the newest host presents")
+    func hostStack() {
+        let coordinator = SharedKeyCoordinator()
+        let root = UUID(), sheet = UUID(), nested = UUID()
+        #expect(coordinator.activeHost == nil)
+
+        coordinator.registerHost(root)
+        coordinator.registerHost(sheet)
+        coordinator.registerHost(nested)
+        #expect(coordinator.activeHost == nested)
+
+        coordinator.unregisterHost(nested)
+        #expect(coordinator.activeHost == sheet)
+
+        // A host that appears again moves back to the top, and isn't listed twice.
+        coordinator.registerHost(root)
+        #expect(coordinator.activeHost == root)
+        coordinator.unregisterHost(root)
+        #expect(coordinator.activeHost == sheet)
+        coordinator.unregisterHost(sheet)
+        #expect(coordinator.activeHost == nil)
     }
 
     @Test("A newer link replaces a waiting one")

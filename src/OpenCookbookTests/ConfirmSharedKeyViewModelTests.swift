@@ -213,12 +213,27 @@ struct ConfirmSharedKeyViewModelTests {
 
     // MARK: - Already added
 
-    @Test("A listed key gets the new sharer's name and is selected")
-    func alreadyAddedUpdatesAndSelects() throws {
-        let store = ImportKeyStore.inMemory([
-            (Self.sharedKey, .shared(from: "Old Name")),
-            (Self.ownKey, .own)
-        ])
+    @Test("A listed key that imports already use needs no choice")
+    func alreadyInUse() throws {
+        let store = ImportKeyStore.inMemory([(Self.sharedKey, .shared(from: "David"))])
+        let vm = ConfirmSharedKeyViewModel(payload: try Self.payload(), store: store)
+        #expect(vm.state == .alreadyAdded)
+        #expect(vm.isAlreadyInUse)
+        #expect(vm.selectionNote == nil)
+    }
+
+    @Test("A listed key that isn't in use says which key is")
+    func alreadyAddedNotInUse() throws {
+        let store = ImportKeyStore.inMemory([(Self.sharedKey, .shared(from: "David")), (Self.ownKey, .own)])
+        let vm = ConfirmSharedKeyViewModel(payload: try Self.payload(), store: store)
+        #expect(vm.state == .alreadyAdded)
+        #expect(!vm.isAlreadyInUse)
+        #expect(vm.selectionNote == "Imports use My Key (\(APIKeyFormat.masked(Self.ownKey))) right now.")
+    }
+
+    @Test("Use This Key selects the listed key and updates who shared it")
+    func useExistingKey() throws {
+        let store = ImportKeyStore.inMemory([(Self.sharedKey, .shared(from: "Old Name")), (Self.ownKey, .own)])
         let counter = Counter()
         let vm = ConfirmSharedKeyViewModel(
             payload: try Self.payload(from: "David"),
@@ -226,7 +241,7 @@ struct ConfirmSharedKeyViewModelTests {
             onKeyChanged: { counter.keyChanges += 1 }
         )
 
-        vm.finishAlreadyAdded()
+        vm.useExistingKey()
 
         #expect(store.selectedEntry()?.source == .shared(from: "David"))
         #expect(try store.readSelectedKey() == Self.sharedKey)
@@ -234,21 +249,25 @@ struct ConfirmSharedKeyViewModelTests {
         #expect(counter.keyChanges == 1)
     }
 
-    @Test("A listed, selected key with the same sharer isn't rewritten")
-    func alreadyAddedSameName() throws {
-        let defaults = InMemoryDefaults()
-        let store = ImportKeyStore.inMemory([(Self.sharedKey, .shared(from: "David"))], defaults: defaults)
-        let before = defaults.data(forKey: ImportKeyStore.listDefaultsKey)
-        let counter = Counter()
-        let vm = ConfirmSharedKeyViewModel(
-            payload: try Self.payload(from: "David"),
-            store: store,
-            onKeyChanged: { counter.keyChanges += 1 }
-        )
+    @Test("Keep Current Key leaves imports on the current key")
+    func keepCurrentKey() throws {
+        let store = ImportKeyStore.inMemory([(Self.sharedKey, .shared(from: "Old Name")), (Self.ownKey, .own)])
+        let vm = ConfirmSharedKeyViewModel(payload: try Self.payload(from: "David"), store: store)
 
-        vm.finishAlreadyAdded()
+        vm.keepCurrentKey()
 
-        #expect(defaults.data(forKey: ImportKeyStore.listDefaultsKey) == before)
-        #expect(counter.keyChanges == 0)
+        #expect(try store.readSelectedKey() == Self.ownKey)
+        #expect(store.entry(matching: Self.sharedKey)?.source == .shared(from: "David"))
     }
+
+    @Test("Scanning a code for the person's own key never relabels it as shared")
+    func ownKeyStaysOwn() throws {
+        let store = ImportKeyStore.inMemory([(Self.sharedKey, .own)])
+        let vm = ConfirmSharedKeyViewModel(payload: try Self.payload(from: "David"), store: store)
+
+        vm.useExistingKey()
+
+        #expect(store.selectedEntry()?.source == .own)
+    }
+
 }

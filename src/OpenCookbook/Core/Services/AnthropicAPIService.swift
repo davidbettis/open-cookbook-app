@@ -33,7 +33,7 @@ class AnthropicAPIService {
             case .decodingError: return "Could not parse the API response."
             case .networkError: return "Network error contacting the Claude API."
             case .rateLimited: return "Rate limited. Please wait a moment and try again."
-            case .invalidAPIKey: return "Your API key is invalid. Update it in Settings."
+            case .invalidAPIKey: return "Your API key is invalid. Remove it and add a new key in Settings."
             case .notARecipe: return "This page doesn't appear to contain a recipe."
             case .imageTooLarge: return "The image is too large. Try a smaller photo or lower resolution."
             case .usageLimitReached:

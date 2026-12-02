@@ -46,6 +46,7 @@ struct ExpandableTextEditor: View {
                             }
                         }
                     }
+                    .sharedKeyHost()
             }
         }
     }

@@ -25,7 +25,7 @@ final class ConfirmSharedKeyViewModel {
     static let importProviderDefaultsKey = "importProvider"
 
     let payload: SharedKeyPayload
-    /// The key imports use now, if it's a different one. Adding this key selects it instead.
+    /// The key imports use now, if it's a different one.
     let currentSelection: ImportKeyEntry?
     private(set) var state: State
 
@@ -67,10 +67,23 @@ final class ConfirmSharedKeyViewModel {
         "Add Key"
     }
 
-    /// Says which key imports will stop using, when adding this one changes that.
+    /// Says which key imports use now, when this sheet could change that.
     var selectionNote: String? {
-        guard let currentSelection, state != .saved else { return nil }
-        return "Imports will use this key instead of \(currentSelection.displayName) (\(currentSelection.maskedKey)). You can switch back in Settings."
+        guard let currentSelection else { return nil }
+        let current = "\(currentSelection.displayName) (\(currentSelection.maskedKey))"
+        switch state {
+        case .review, .failed, .verifying:
+            return "Imports will use this key instead of \(current). You can switch back in Settings."
+        case .alreadyAdded:
+            return "Imports use \(current) right now."
+        case .saved:
+            return nil
+        }
+    }
+
+    /// The key is already listed and imports already use it, so there's nothing to choose.
+    var isAlreadyInUse: Bool {
+        state == .alreadyAdded && currentSelection == nil
     }
 
     var isVerifying: Bool {
@@ -113,20 +126,19 @@ final class ConfirmSharedKeyViewModel {
         state = .saved
     }
 
-    /// The key is already in the list: select it and refresh who shared it.
-    func finishAlreadyAdded() {
-        guard state == .alreadyAdded,
-              let existing = store.entry(matching: payload.key) else {
-            return
-        }
-        let source = ImportKeyEntry.Source.shared(from: payload.from)
-        guard existing.source != source || store.selectedEntry()?.id != existing.id else { return }
-        do {
-            // The key is already listed, so this only updates the entry and selects it.
-            try store.add(payload.key, source: source)
-            onKeyChanged()
-        } catch {
-            // Nothing is written to the Keychain for a listed key, so this can't fail in practice.
-        }
+    /// The key is already in the list: use it for imports, and refresh who shared it.
+    func useExistingKey() {
+        guard state == .alreadyAdded, let existing = store.entry(matching: payload.key) else { return }
+        store.updateSharer(id: existing.id, from: payload.from)
+        store.select(id: existing.id)
+        onKeyChanged()
+    }
+
+    /// The key is already in the list, but the person keeps using their current key.
+    /// Only who shared it is refreshed; the person's own keys are never relabelled.
+    func keepCurrentKey() {
+        guard state == .alreadyAdded, let existing = store.entry(matching: payload.key) else { return }
+        store.updateSharer(id: existing.id, from: payload.from)
+        onKeyChanged()
     }
 }

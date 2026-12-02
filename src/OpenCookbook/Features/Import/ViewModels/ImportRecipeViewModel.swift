@@ -85,6 +85,7 @@ class ImportRecipeViewModel {
 
     static let noKeyMessage = "No API key configured. Add your key in Settings."
     static let noSelectedKeyMessage = "No key is selected for imports. Choose a key in Settings."
+    static let keyUnreadableMessage = "Couldn't read your key from the Keychain. Try again, or remove the key and add it again in Settings."
 
     #if canImport(UIKit)
     func addImage(_ image: UIImage) {
@@ -191,6 +192,9 @@ class ImportRecipeViewModel {
         } catch let error as AnthropicAPIService.APIError {
             logger.error("API error: \(error.errorDescription ?? "unknown")")
             state = .error(SharedKeyMessages.importFailureText(error, source: keyStore.selectedEntry()?.source))
+        } catch let error as KeychainService.KeychainError {
+            logger.error("Couldn't read the import key: \(error.errorDescription ?? "unknown")")
+            state = .error(Self.keyUnreadableMessage)
         } catch {
             logger.error("Import failed: \(error.localizedDescription)")
             state = .error("Could not extract a recipe from \(failureContext). \(fallbackHint)")

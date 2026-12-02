@@ -164,6 +164,7 @@ private struct ShareCodeSheet: View {
             }
         }
         .toast(isPresented: $viewModel.didCopyLink, message: "Link copied")
+        .sharedKeyHost()
     }
 }
 

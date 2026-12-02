@@ -13,7 +13,7 @@ struct ConfirmSharedKeyView: View {
     @State private var viewModel: ConfirmSharedKeyViewModel
     @State private var confirmTask: Task<Void, Never>?
 
-    /// Called when the person taps Done after the key was saved or was already set up.
+    /// Called when the person finishes after the key was saved or found already listed.
     private let onFinished: () -> Void
 
     init(payload: SharedKeyPayload, onFinished: @escaping () -> Void = {}) {
@@ -43,7 +43,8 @@ struct ConfirmSharedKeyView: View {
                     ConfirmSharedKeyActions(
                         viewModel: viewModel,
                         onConfirm: startConfirm,
-                        onDone: finish
+                        onDone: { finish(useKey: true) },
+                        onKeepCurrent: { finish(useKey: false) }
                     )
                 }
                 .padding()
@@ -86,19 +87,25 @@ struct ConfirmSharedKeyView: View {
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
     }
 
-    /// Once the key is saved or found already set up, Done is the only way out,
-    /// so `finish()` always runs (it updates the "shared by" record and tells the
-    /// presenter the flow is over).
+    /// Once the key is saved, Done is the only way out, so the presenter always
+    /// hears that the flow is over. An already-listed key can still be cancelled:
+    /// using it is the person's choice.
     private var mustFinishWithDone: Bool {
-        viewModel.state == .saved || viewModel.state == .alreadyAdded
+        viewModel.state == .saved
     }
 
     private func startConfirm() {
         confirmTask = Task { await viewModel.confirm() }
     }
 
-    private func finish() {
-        viewModel.finishAlreadyAdded()
+    private func finish(useKey: Bool) {
+        if viewModel.state == .alreadyAdded {
+            if useKey {
+                viewModel.useExistingKey()
+            } else {
+                viewModel.keepCurrentKey()
+            }
+        }
         onFinished()
         dismiss()
     }
@@ -109,6 +116,7 @@ private struct ConfirmSharedKeyActions: View {
     let viewModel: ConfirmSharedKeyViewModel
     let onConfirm: () -> Void
     let onDone: () -> Void
+    let onKeepCurrent: () -> Void
 
     var body: some View {
         VStack(spacing: 12) {
@@ -122,10 +130,19 @@ private struct ConfirmSharedKeyActions: View {
                 Label("Recipe import is ready.", systemImage: "checkmark.circle.fill")
                     .foregroundStyle(.green)
                 primaryButton("Done", action: onDone)
-            case .alreadyAdded:
-                Label("This key is already in your list. Imports will use it.", systemImage: "checkmark.circle")
+            case .alreadyAdded where viewModel.isAlreadyInUse:
+                Label("This key is already in your list, and imports use it.", systemImage: "checkmark.circle")
                     .foregroundStyle(.secondary)
                 primaryButton("Done", action: onDone)
+            case .alreadyAdded:
+                Label("This key is already in your list.", systemImage: "checkmark.circle")
+                    .foregroundStyle(.secondary)
+                primaryButton("Use This Key", action: onDone)
+                Button(action: onKeepCurrent) {
+                    Text("Keep Current Key").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
             case .failed(let message):
                 Text(message)
                     .foregroundStyle(.red)

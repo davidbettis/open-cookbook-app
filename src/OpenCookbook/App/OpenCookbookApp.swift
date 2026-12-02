@@ -29,6 +29,11 @@ struct OpenCookbookApp: App {
                     OnboardingView(folderManager: folderManager) { }
                 }
             }
+            // Inside .environment so the host can read the coordinator.
+            // A link that arrives during onboarding waits in memory and appears
+            // once a folder is chosen. Sheets attach their own hosts, so a link
+            // that arrives while one is open appears over it.
+            .sharedKeyHost(isEnabled: folderManager.selectedFolderURL != nil)
             .environment(sharedKeyCoordinator)
             .onAppear {
                 // Load saved folder on launch
@@ -42,23 +47,6 @@ struct OpenCookbookApp: App {
 
                 // Check for queued recipe from before onboarding
                 loadQueuedRecipe()
-            }
-            // Attached to the Group so a link that arrives during onboarding
-            // waits in memory and appears once a folder is chosen.
-            .sheet(item: pendingSharedKeyBinding) { payload in
-                ConfirmSharedKeyView(payload: payload)
-                    .environment(sharedKeyCoordinator)
-            }
-            .alert(
-                "Shared Key",
-                isPresented: sharedKeyLinkErrorBinding,
-                presenting: sharedKeyCoordinator.linkError
-            ) { _ in
-                Button("OK") {
-                    sharedKeyCoordinator.linkError = nil
-                }
-            } message: { error in
-                Text(error.errorDescription ?? "This link isn't a valid Open Cookbook key.")
             }
             .onOpenURL { url in
                 guard !sharedKeyCoordinator.handle(url) else { return }
@@ -83,25 +71,6 @@ struct OpenCookbookApp: App {
                 }
             }
         }
-    }
-
-    // MARK: - Shared Key Links
-
-    /// Shows a pending shared key only once a folder has been chosen.
-    private var pendingSharedKeyBinding: Binding<SharedKeyPayload?> {
-        Binding(
-            get: {
-                folderManager.selectedFolderURL != nil ? sharedKeyCoordinator.pendingPayload : nil
-            },
-            set: { sharedKeyCoordinator.pendingPayload = $0 }
-        )
-    }
-
-    private var sharedKeyLinkErrorBinding: Binding<Bool> {
-        Binding(
-            get: { sharedKeyCoordinator.linkError != nil },
-            set: { if !$0 { sharedKeyCoordinator.linkError = nil } }
-        )
     }
 
     // MARK: - Incoming File Handling

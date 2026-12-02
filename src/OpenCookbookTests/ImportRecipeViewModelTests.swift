@@ -269,7 +269,7 @@ struct ImportRecipeViewModelTests {
         #expect(ImportRecipeViewModel(keyStore: store).hasAPIKey == true)
 
         let id = try #require(store.selectedEntry()?.id)
-        try store.remove(id: id)
+        store.remove(id: id)
         #expect(ImportRecipeViewModel(keyStore: store).hasAPIKey == false)
     }
 
@@ -281,6 +281,19 @@ struct ImportRecipeViewModelTests {
         #expect(vm.state == .error(ImportRecipeViewModel.noKeyMessage))
     }
 
+    @Test("A key that can't be read from the Keychain says so")
+    func importKeyUnreadable() async {
+        let secrets = InMemorySecretStorage()
+        let store = ImportKeyStore.inMemory([(APIKeyFormatTests.fakeKey(), .own)], secrets: secrets)
+        secrets.readError = .readFailed(-25308)
+        let vm = ImportRecipeViewModel(keyStore: store)
+        vm.urlText = "https://example.com/recipe"
+
+        await vm.importRecipe()
+
+        #expect(vm.state == .error(ImportRecipeViewModel.keyUnreadableMessage))
+    }
+
     @Test("Import with keys but none selected asks the person to choose one")
     func importWithoutSelection() async throws {
         let store = ImportKeyStore.inMemory([
@@ -288,7 +301,7 @@ struct ImportRecipeViewModelTests {
             (APIKeyFormatTests.fakeKey(suffix: "MINE"), .own)
         ])
         // Removing the only own key leaves the shared key listed but unselected.
-        try store.remove(id: try #require(store.selectedEntry()?.id))
+        store.remove(id: try #require(store.selectedEntry()?.id))
         let vm = ImportRecipeViewModel(keyStore: store)
         vm.urlText = "https://example.com/recipe"
 

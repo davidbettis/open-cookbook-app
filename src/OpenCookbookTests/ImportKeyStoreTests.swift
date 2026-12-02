@@ -55,7 +55,7 @@ struct ImportKeyStoreTests {
         #expect(try store.readSelectedKey() == Self.keyB)
     }
 
-    @Test("Adding a listed key updates its source and selects it without a second copy")
+    @Test("Adding a listed shared key updates who shared it and selects it without a second copy")
     func addDuplicate() throws {
         let first = try store.add(Self.keyA, source: .shared(from: "Old Name"))
         try store.add(Self.keyB, source: .own)
@@ -117,7 +117,7 @@ struct ImportKeyStoreTests {
         let b = try store.add(Self.keyB, source: .own)
         store.select(id: a.id)
 
-        try store.remove(id: b.id)
+        store.remove(id: b.id)
 
         #expect(store.entries().map(\.id) == [a.id])
         #expect(store.selectedEntry()?.id == a.id)
@@ -130,7 +130,7 @@ struct ImportKeyStoreTests {
         let newestOwn = try store.add(Self.keyB, source: .own)
         let shared = try store.add(Self.keyC, source: .shared(from: "David"))
 
-        try store.remove(id: shared.id)
+        store.remove(id: shared.id)
 
         #expect(store.selectedEntry()?.id == newestOwn.id)
     }
@@ -140,23 +140,59 @@ struct ImportKeyStoreTests {
         try store.add(Self.keyA, source: .shared(from: "David"))
         let own = try store.add(Self.keyB, source: .own)
 
-        try store.remove(id: own.id)
+        store.remove(id: own.id)
 
         #expect(store.entries().count == 1)
         #expect(store.selectedEntry() == nil)
         #expect(try store.readSelectedKey() == nil)
     }
 
-    @Test("A failed Keychain delete still takes the key off the list")
+    @Test("A failed Keychain delete still takes the key off the list, without an error")
     func removeDeleteFails() throws {
         let a = try store.add(Self.keyA, source: .own)
         secrets.writeError = .deleteFailed(-1)
 
-        #expect(throws: KeychainService.KeychainError.self) {
-            try store.remove(id: a.id)
-        }
+        store.remove(id: a.id)
+
         #expect(store.entries().isEmpty)
         #expect(store.selectedEntry() == nil)
+        // The unlisted item is left behind and never read.
+        #expect(secrets.items[ImportKeyStore.account(for: a.id)] == Self.keyA)
+    }
+
+    // MARK: - Own and shared
+
+    @Test("Adding a listed own key as shared keeps it the person's own")
+    func ownNeverBecomesShared() throws {
+        let own = try store.add(Self.keyA, source: .own)
+        try store.add(Self.keyB, source: .own)
+
+        let again = try store.add(Self.keyA, source: .shared(from: "David"))
+
+        #expect(again.id == own.id)
+        #expect(again.source == .own)
+        #expect(store.selectedEntry()?.id == own.id)
+    }
+
+    @Test("Adding a listed shared key as own keeps it shared")
+    func sharedNeverBecomesOwn() throws {
+        let shared = try store.add(Self.keyA, source: .shared(from: "David"))
+        let again = try store.add(Self.keyA, source: .own)
+        #expect(again.id == shared.id)
+        #expect(again.source == .shared(from: "David"))
+    }
+
+    @Test("updateSharer renames a shared key without changing the selection")
+    func updateSharer() throws {
+        let shared = try store.add(Self.keyA, source: .shared(from: "Old Name"))
+        let own = try store.add(Self.keyB, source: .own)
+
+        store.updateSharer(id: shared.id, from: "David")
+        store.updateSharer(id: own.id, from: "Someone")
+
+        #expect(store.entry(matching: Self.keyA)?.source == .shared(from: "David"))
+        #expect(store.entry(matching: Self.keyB)?.source == .own)
+        #expect(store.selectedEntry()?.id == own.id)
     }
 
     // MARK: - Damaged storage
@@ -235,6 +271,81 @@ struct ImportKeyStoreTests {
         #expect(defaults.data(forKey: ImportKeyStore.listDefaultsKey) != nil)
     }
 
+    @Test("A legacy key that can't be read is moved in later, even after another key was added")
+    func migrateRetriesAfterAdd() throws {
+        try seedLegacy(key: Self.keyA)
+        secrets.readError = .readFailed(-25308)
+        #expect(store.selectedEntry() == nil)
+
+        // The Keychain is readable again by the time the person adds a key.
+        secrets.readError = nil
+        let added = try store.add(Self.keyB, source: .own)
+
+        let entries = store.entries()
+        #expect(entries.count == 2)
+        #expect(Set(entries.map(\.fingerprint)) == [
+            ImportKeyStore.fingerprint(of: Self.keyA),
+            ImportKeyStore.fingerprint(of: Self.keyB)
+        ])
+        #expect(store.selectedEntry()?.id == added.id)
+        #expect(secrets.items[ImportKeyStore.legacyKeychainAccount] == nil)
+    }
+
+    @Test("A legacy key that can't be copied stays put and is retried")
+    func migrateRetriesAfterSaveFailure() throws {
+        try seedLegacy(key: Self.keyA)
+        secrets.writeError = .saveFailed(-1)
+        #expect(store.entries().isEmpty)
+        #expect(secrets.items[ImportKeyStore.legacyKeychainAccount] == Self.keyA)
+
+        secrets.writeError = nil
+        #expect(try store.readSelectedKey() == Self.keyA)
+    }
+
+    @Test("A legacy key saved with spaces around it is trimmed")
+    func migrateTrims() throws {
+        try seedLegacy(key: "  \(Self.keyA)\n")
+
+        #expect(try store.readSelectedKey() == Self.keyA)
+        #expect(store.entry(matching: Self.keyA) != nil)
+    }
+
+    @Test("A legacy key already in the list isn't added twice")
+    func migrateAlreadyListed() throws {
+        // A list saved before the migrated flag existed already holds the key.
+        let id = UUID()
+        secrets.items[ImportKeyStore.account(for: id)] = Self.keyA
+        let entry = ImportKeyEntry(id: id, source: .own, fingerprint: ImportKeyStore.fingerprint(of: Self.keyA),
+                                   maskedKey: APIKeyFormat.masked(Self.keyA), addedAt: Date())
+        let list = ImportKeyList(entries: [entry], selectedID: id, legacyMigrated: false)
+        defaults.set(try JSONEncoder().encode(list), forKey: ImportKeyStore.listDefaultsKey)
+        try seedLegacy(key: Self.keyA)
+
+        #expect(store.entries().map(\.id) == [id])
+        #expect(secrets.items[ImportKeyStore.legacyKeychainAccount] == nil)
+    }
+
+    @Test("A list saved before the migrated flag existed reads as not migrated")
+    func oldListDecodes() throws {
+        let list = try JSONDecoder().decode(ImportKeyList.self, from: Data(#"{"entries":[]}"#.utf8))
+        #expect(list.entries.isEmpty)
+        #expect(!list.legacyMigrated)
+    }
+
+    @Test("A moved legacy key doesn't replace a selection the person made")
+    func migrateKeepsSelection() throws {
+        let id = UUID()
+        secrets.items[ImportKeyStore.account(for: id)] = Self.keyB
+        let entry = ImportKeyEntry(id: id, source: .own, fingerprint: ImportKeyStore.fingerprint(of: Self.keyB),
+                                   maskedKey: APIKeyFormat.masked(Self.keyB), addedAt: Date())
+        let list = ImportKeyList(entries: [entry], selectedID: id, legacyMigrated: false)
+        defaults.set(try JSONEncoder().encode(list), forKey: ImportKeyStore.listDefaultsKey)
+        try seedLegacy(key: Self.keyA)
+
+        #expect(store.entries().count == 2)
+        #expect(store.selectedEntry()?.id == id)
+    }
+
     // MARK: - Keychain
 
     @Test("Fingerprint is lowercase hex SHA-256")
@@ -253,7 +364,7 @@ struct ImportKeyStoreTests {
         defer { try? KeychainService.delete(key: ImportKeyStore.account(for: entry.id)) }
 
         #expect(try realStore.readSelectedKey() == Self.keyA)
-        try realStore.remove(id: entry.id)
+        realStore.remove(id: entry.id)
         #expect(try KeychainService.read(key: ImportKeyStore.account(for: entry.id)) == nil)
     }
 }

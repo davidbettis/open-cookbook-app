@@ -64,8 +64,8 @@ There's no backend, nothing secret is compiled into the binary, and the only net
 - [ ] AC-3.1: `CFBundleURLTypes` registers the scheme `opencookbook` (`CFBundleURLName` = `com.opencookbook.import-key`).
 - [ ] AC-3.2: `OpenCookbookApp.onOpenURL` passes every URL to `SharedKeyCoordinator.handle(_:)` first. Only URLs it doesn't take go on to `handleIncomingURL` (recipe files), so file handling behaves exactly as before.
 - [ ] AC-3.3: A valid link sets `coordinator.pendingPayload`. The confirmation sheet appears at the app root once a folder has been chosen; during onboarding it waits in memory and appears after onboarding finishes. The pending payload is **never** saved to disk.
-- [ ] AC-3.4: An invalid `opencookbook://import-key` link shows the alert "This link isn't a valid Open Cookbook key" (or the version or provider message) and changes nothing.
-- [ ] AC-3.5: While a payload is pending, Settings → Import Recipe shows a **Review Shared Key…** row, as a fallback for when the root sheet can't be presented (see Risks).
+- [ ] AC-3.4 (revised 2026-12-01): Every `opencookbook://` link goes to the coordinator; unknown routes show the "not a key code" alert instead of a file error. An invalid `opencookbook://import-key` link shows the alert "This link isn't a valid Open Cookbook key" (or the version or provider message) and changes nothing.
+- [ ] AC-3.5: The confirmation sheet and link alert are shown by `.sharedKeyHost()`, attached to the app root and inside each sheet and full-screen cover. Only the newest host presents, so a link that arrives while the Import sheet or the recipe editor is open appears over it. While a payload is pending, Settings shows a **Review Shared Key…** row as a fallback for screens without a host (for example the camera or another key confirmation).
 - [ ] AC-3.6: Logs record only `"received import-key link"` plus the parse result category. They never include the URL, the query, or `from`.
 
 ### Feature 4: Read from an image (recipient)
@@ -108,11 +108,11 @@ Open Cookbook keeps a list of Claude keys and uses the selected one for imports.
 - [ ] AC-7.1: The list can hold any number of the person's own keys and shared keys. The same key (same fingerprint) is never listed twice.
 - [ ] AC-7.2: Exactly one key is selected, or none. Imports, `hasAPIKey`, and sharer-aware errors all use the selected key.
 - [ ] AC-7.3: Adding a key (own or shared) verifies it first, then adds it and selects it.
-- [ ] AC-7.4: Adding a shared key that's already in the list updates who shared it and selects it. The confirmation sheet's "already set up" state says so.
+- [ ] AC-7.4: Scanning a shared key that's already in the list shows "already in your list". If imports already use it, **Done** refreshes who shared it. Otherwise the person chooses **Use This Key** or **Keep Current Key** (Cancel also keeps the current key). A key never switches between being the person's own and being shared.
 - [ ] AC-7.5: Removing the selected key selects the newest remaining **own** key, or none. A shared key is never selected automatically, so nobody's account is billed without the person choosing it. Imports never fall back to another key on failure.
 - [ ] AC-7.6: Settings shows a **Claude Keys** section: one row per key (`My Key` or `Shared by {from}`, the masked key, and "Added {date}", with the time when two keys were added the same day), a checkmark on the selected key, tap to select, and swipe or context menu to remove (with a confirmation). Below the rows: **Add My Key…**, **Add Shared Key…**, and **Review Shared Key…** while a link is pending. **Share an Import Key…** moves to its own **Share Access** section. Keys are never shown unmasked in Settings.
 - [ ] AC-7.7: **Add My Key…** opens a screen with a secure field. **Add Key** verifies the key with Anthropic before saving it and shows the existing error messages on failure.
-- [ ] AC-7.8: Migration runs once, on the first read of the list. If the legacy `anthropic-api-key` item exists, it becomes a list entry (shared if the legacy `sharedKeyRecord` fingerprint matches, otherwise own) and is selected. Then the legacy item and record are deleted. Running it again does nothing.
+- [ ] AC-7.8: Migration runs on reads of the list until it succeeds, including the read inside `add`. The legacy key is trimmed first, isn't added twice, and doesn't replace a selection the person already made. If the legacy `anthropic-api-key` item exists, it becomes a list entry (shared if the legacy `sharedKeyRecord` fingerprint matches, otherwise own) and is selected. Then the legacy item and record are deleted. Running it again does nothing.
 - [ ] AC-7.9: With keys in the list but none selected, Import says "Choose a key in Settings." With no keys, it keeps today's "Add your key in Settings" message.
 - [ ] AC-7.10: The owner's "you're sharing the key this app uses" warning appears when the key typed into Share an Import Key matches any key in the list.
 

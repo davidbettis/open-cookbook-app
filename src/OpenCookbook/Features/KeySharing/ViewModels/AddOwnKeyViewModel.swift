@@ -74,16 +74,28 @@ final class AddOwnKeyViewModel {
         }
 
         state = .verifying
+        let result: Result<Void, AnthropicAPIService.APIError>
         do {
             try await verifier(key)
+            result = .success(())
         } catch {
-            // Editing the key or leaving the screen during the check abandons it.
-            guard state == .verifying, !Task.isCancelled, normalizedKey == key else { return }
-            state = .failed(SharedKeyMessages.addOwnKeyFailure(error))
+            result = .failure(error)
+        }
+
+        // Editing the key during the check already set the state back to editing.
+        guard state == .verifying, normalizedKey == key else { return }
+        // Leaving the screen cancels the check: go back to editing so the button
+        // works again if the person returns.
+        guard !Task.isCancelled else {
+            state = .editing
             return
         }
-        guard state == .verifying, !Task.isCancelled, normalizedKey == key else { return }
-        save(key)
+        switch result {
+        case .success:
+            save(key)
+        case .failure(let error):
+            state = .failed(SharedKeyMessages.addOwnKeyFailure(error))
+        }
     }
 
     private func save(_ key: String) {

@@ -110,7 +110,7 @@ struct AddOwnKeyViewModelTests {
         #expect(vm.canAdd)
     }
 
-    @Test("A key already in the list is selected and marked as the person's own without a check")
+    @Test("A key already in the list is selected without a check, and stays shared")
     func addListedKey() async throws {
         let store = ImportKeyStore.inMemory([
             (Self.key, .shared(from: "David")),
@@ -125,8 +125,27 @@ struct AddOwnKeyViewModelTests {
         #expect(vm.state == .added)
         #expect(counter.verifyCalls == 0)
         #expect(store.entries().count == 2)
-        #expect(store.selectedEntry()?.source == .own)
+        #expect(store.selectedEntry()?.source == .shared(from: "David"))
         #expect(try store.readSelectedKey() == Self.key)
+    }
+
+    @Test("Leaving the screen during the check lets the person try again")
+    func cancelledDuringCheck() async {
+        let store = ImportKeyStore.inMemory()
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        defer { release.finish() }
+        // Waits until the task is cancelled, then returns as if the check passed.
+        let vm = makeViewModel(store: store, verifier: { _ in for await _ in gate {} })
+        vm.keyInput = Self.key
+
+        let task = Task { await vm.add() }
+        while vm.state != .verifying { await Task.yield() }
+        task.cancel()
+        await task.value
+
+        #expect(vm.state == .editing)
+        #expect(vm.canAdd)
+        #expect(store.entries().isEmpty)
     }
 
     @Test("Editing during the check abandons it")
