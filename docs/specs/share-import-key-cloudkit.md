@@ -319,7 +319,8 @@ Unit tests use Swift Testing with `FakeKeySharing`, `InMemorySecretStorage` and 
 - The owner's **My Invitations** list showed the recipient's name from their Apple Account, with status *accepted*. So the **Shared With** rows (AC-D.1) can show the person's real name once they accept, rather than only the handle the owner typed.
 - Opening a `.recipemd` file from Files still works with the app and scene delegates installed.
 - **Cold launch:** with the app fully closed, opening an invitation launches the app and shows the sheet. The scene delegate's `connectionOptions.cloudKitShareMetadata` path and the coordinator's queued delivery work.
-- Still to check: the owner name shown on the receiving device; a link tied to an email address opened by a different account (the phone-number version is covered above); Mac; a device without the app; sending through Messages.
+- **The recipient sees the owner's name** from the share's iCloud owner identity. The confirmation sheet uses it, so the owner doesn't type their own name.
+- Still to check: a link tied to an email address opened by a different account (the phone-number version is covered above); Mac; a device without the app; sending through Messages.
 
 ## Open Questions
 
