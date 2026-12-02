@@ -317,7 +317,8 @@ Unit tests use Swift Testing with `FakeKeySharing`, `InMemorySecretStorage` and 
 - **Before accepting, the record is readable** (`CKFetchShareMetadataOperation` with `shouldFetchRootRecord`): the test secret's 14 characters came back. So the confirmation sheet can show the masked key and the already-in-list check before **Add Key** (Open Question 1). Reading doesn't require accepting, so the owner's *accepted* status reflects our app accepting as part of **Add Key**, not every read; only the invited person can read either way.
 - **An invitation to a phone number not linked to the opening account** showed Apple's phone-verification screen with an untranslated header (`CLOUDKIT_VETTING_HEADER_PHONES`), and the account couldn't get in. So an account that wasn't invited can't open the link without proving it controls the invited number. Looking up a phone number doesn't fail when it isn't linked to an Apple Account: CloudKit invites it anyway and verifies whoever opens the link. AC-B.5a's "not found" message therefore can't catch a mistyped number, and the owner screen should say "Use the phone number or email they use with Apple."
 - The owner's **My Invitations** list showed the recipient's name from their Apple Account, with status *accepted*. So the **Shared With** rows (AC-D.1) can show the person's real name once they accept, rather than only the handle the owner typed.
-- Still to check: the owner name shown on the receiving device; cold launch; a forwarded link on a third account; leaving, then reopening the link; Mac; a device without the app; opening a recipe file from Files.
+- Opening a `.recipemd` file from Files still works with the app and scene delegates installed.
+- Still to check: the owner name shown on the receiving device; cold launch; a forwarded link on a third account; leaving, then reopening the link; Mac; a device without the app.
 
 ## Open Questions
 
