@@ -24,14 +24,13 @@ struct ShareImportKeyView: View {
             setupSection
             keySection
             createSection
-
-            if let payload = viewModel.readyPayload, let image = viewModel.qrImage {
-                Section {
-                    ShareCodeCard(viewModel: viewModel, payload: payload, image: image)
-                }
-            }
         }
         .navigationTitle("Share an Import Key")
+        .sheet(item: codeBinding) { payload in
+            if let image = viewModel.qrImage {
+                ShareCodeSheet(viewModel: viewModel, payload: payload, image: image)
+            }
+        }
         .confirmationDialog(
             "Share a Key You Use?",
             isPresented: $viewModel.showOwnKeyConfirmation,
@@ -48,7 +47,14 @@ struct ShareImportKeyView: View {
             if phase != .active { viewModel.isCodeHidden = true }
         }
         .onDisappear { viewModel.clear() }
-        .toast(isPresented: $viewModel.didCopyLink, message: "Link copied")
+    }
+
+    /// Shows the code sheet once a code is ready; closing it keeps the key for another code.
+    private var codeBinding: Binding<SharedKeyPayload?> {
+        Binding(
+            get: { viewModel.readyPayload },
+            set: { if $0 == nil { viewModel.dismissCode() } }
+        )
     }
 
     private var setupSection: some View {
@@ -128,6 +134,31 @@ struct ShareImportKeyView: View {
     }
 }
 
+/// Presents the finished code on its own, so it's the first thing the owner sees.
+private struct ShareCodeSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Bindable var viewModel: ShareImportKeyViewModel
+    let payload: SharedKeyPayload
+    let image: UIImage
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                ShareCodeCard(viewModel: viewModel, payload: payload, image: image)
+                    .padding()
+            }
+            .navigationTitle("Share Code")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .toast(isPresented: $viewModel.didCopyLink, message: "Link copied")
+    }
+}
+
 /// The finished QR code with its details and sharing actions.
 private struct ShareCodeCard: View {
     @Bindable var viewModel: ShareImportKeyViewModel
@@ -140,7 +171,7 @@ private struct ShareCodeCard: View {
                 .interpolation(.none)
                 .resizable()
                 .scaledToFit()
-                .frame(maxWidth: 280)
+                .frame(maxWidth: 320)
                 .blur(radius: viewModel.isCodeHidden ? 24 : 0)
                 .overlay {
                     if viewModel.isCodeHidden {

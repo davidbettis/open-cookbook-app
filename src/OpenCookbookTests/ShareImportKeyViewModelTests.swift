@@ -299,6 +299,51 @@ struct ShareImportKeyViewModelTests {
         #expect(spy.copied.isEmpty)
     }
 
+    @Test("Closing the code keeps the key and name for another code")
+    func dismissCodeKeepsInput() async throws {
+        defer { cleanUp() }
+        let spy = Spy()
+        let vm = try makeViewModel(spy: spy)
+        vm.keyInput = Self.workspaceKey
+        vm.fromName = "David"
+        await vm.createCode()
+        #expect(vm.readyPayload != nil)
+
+        vm.dismissCode()
+
+        #expect(vm.readyPayload == nil)
+        #expect(vm.qrImage == nil)
+        #expect(vm.state == .editing)
+        #expect(vm.keyInput == Self.workspaceKey)
+        #expect(vm.fromName == "David")
+
+        await vm.createCode()
+        #expect(vm.readyPayload?.from == "David")
+        #expect(spy.verifyCalls == 2)
+    }
+
+    @Test("Closing the code does nothing while a check is running")
+    func dismissCodeDuringVerify() async throws {
+        defer { cleanUp() }
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        let vm = try makeViewModel(
+            store: ImportKeyStore.inMemory([(Self.ownKey, .own)]),
+            spy: Spy(),
+            verifier: { _ in for await _ in gate { break } }
+        )
+        vm.keyInput = Self.workspaceKey
+
+        let task = Task { await vm.createCode() }
+        while vm.state != .verifying { await Task.yield() }
+        vm.dismissCode()
+        #expect(vm.state == .verifying)
+
+        release.yield()
+        await task.value
+        release.finish()
+        #expect(vm.readyPayload != nil)
+    }
+
     @Test("Clear forgets the key and the code but keeps the name")
     func clearForgets() async throws {
         defer { cleanUp() }

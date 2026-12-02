@@ -119,6 +119,12 @@ final class ShareImportKeyViewModel {
         didCopyLink = true
     }
 
+    /// Closes the code but keeps the key and name, so the owner can make another.
+    func dismissCode() {
+        guard readyPayload != nil else { return }
+        discardCode()
+    }
+
     /// Forgets the key and the code. Call when the screen closes.
     func clear() {
         keyInput = ""
