@@ -308,7 +308,7 @@ Unit tests use Swift Testing with `FakeKeySharing`, `InMemorySecretStorage` and 
 
 **2026-12-02, iPad (owner) → second device on a different Apple Account, debug builds**
 - The share sheet shows "People you can choose can view", so the invited-only, read-only options hold.
-- Messages didn't appear in the iPad's sheet; Mail, Gmail and other apps did. Still to check whether that's because iMessage isn't set up on that iPad, and how sending from an iPhone through Messages behaves.
+- Messages didn't appear in the iPad's sheet; Mail, Gmail and other apps did. Cause: iMessage isn't set up on that iPad (Messages → Sign In is greyed out). The owner screen's hint should not assume Messages: "Send it with Messages or Mail." Still to check how sending from an iPhone through Messages behaves.
 - **Add Access** adds people to the share and closes the sheet without sending anything. The owner then has to send the link another way. The real screen should steer owners toward picking Messages or Mail in the sheet.
 - The link sent through Gmail (after **Add Access**) opened the app on the recipient's device, which accepted the share and read the encrypted secret.
 - Still to check: the owner name and pre-accept readability shown on the receiving device; cold launch; a forwarded link on a third account; leaving, then reopening the link; Mac; a device without the app; opening a recipe file from Files.
