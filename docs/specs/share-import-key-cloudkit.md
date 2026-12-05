@@ -325,7 +325,8 @@ Unit tests use Swift Testing with `FakeKeySharing`, `InMemorySecretStorage` and 
 - After the invitee added the key, the owner's **Shared With** refresh saw *accepted* and deleted the invitation. Opening the same link afterward, as the owner, showed an error. So the link stops working once it's been used (AC-D.3).
 - **Mac (Designed for iPad):** with the app running from Xcode, opening the link from Gmail opened the browser at an iCloud sign-in page, not the app. macOS doesn't hand share links to Designed-for-iPad apps, so Mac recipients need a way to paste the link into the app (Open Question 3).
 - **Mac, link sent through Messages:** the link opened the app, so the Mac does hand invitation links to the app when they're opened outside a browser. The Mac was signed in to the sender's account, and accepting failed with `CKError.invalidArguments` (underlying `CKInternalErrorDomain 2006`): iCloud won't let the owner accept their own share. The sheet now checks `CKShare.Metadata.participantRole` and tells the sender to open the link on the other person's device. A Mac signed in to the recipient's account, with the invitation from a different owner, opened it through Messages and added the key: sharing works on Mac (Open Question 3). Creating and sending an invitation from the Mac works too.
-- Still to check: a link tied to an email address opened by a different account (the phone-number version is covered above); a device without the app; sending through Messages.
+- **iPhone → Messages:** sending the link through Messages from an iPhone works.
+- Still to check: a link tied to an email address opened by a different account (the phone-number version is covered above); a device without the app.
 
 ## Open Questions
 
