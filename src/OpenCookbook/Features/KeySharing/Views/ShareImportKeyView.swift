@@ -8,6 +8,7 @@
 import SwiftUI
 
 struct ShareImportKeyView: View {
+    @Environment(\.dismiss) private var dismiss
     @State private var viewModel: ShareImportKeyViewModel
 
     init(viewModel: ShareImportKeyViewModel = ShareImportKeyViewModel()) {
@@ -21,7 +22,9 @@ struct ShareImportKeyView: View {
             createSection
         }
         .navigationTitle("Share an Import Key")
-        .sheet(item: readyBinding) { share in
+        // Once the invitation sheet closes, the workflow is done: go back to Settings,
+        // where Shared With lists the new invitation.
+        .sheet(item: readyBinding, onDismiss: { dismiss() }) { share in
             InvitationReadySheet(share: share, recipient: viewModel.recipientInput) {
                 viewModel.startOver()
             }
