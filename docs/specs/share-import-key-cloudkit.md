@@ -321,6 +321,8 @@ Unit tests use Swift Testing with `FakeKeySharing`, `InMemorySecretStorage` and 
 - Opening a `.recipemd` file from Files still works with the app and scene delegates installed.
 - **Cold launch:** with the app fully closed, opening an invitation launches the app and shows the sheet. The scene delegate's `connectionOptions.cloudKitShareMetadata` path and the coordinator's queued delivery work.
 - **The recipient sees the owner's name** from the share's iCloud owner identity. The confirmation sheet uses it, so the owner doesn't type their own name.
+**2026-12-05, real screens, debug builds**
+- After the invitee added the key, the owner's **Shared With** refresh saw *accepted* and deleted the invitation. Opening the same link afterward, as the owner, showed an error. So the link stops working once it's been used (AC-D.3).
 - Still to check: a link tied to an email address opened by a different account (the phone-number version is covered above); Mac; a device without the app; sending through Messages.
 
 ## Open Questions
