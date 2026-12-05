@@ -60,7 +60,7 @@ struct OpenInvitationView: View {
             }
         }
         .navigationTitle("Open an Invitation")
-        // When the invitation sheet closes, go back to Settings, where the key list shows the result.
+        // When the invitation sheet closes, go back to Claude Keys, where the key list shows the result.
         .sheet(item: $viewModel.openedShare, onDismiss: { dismiss() }) { share in
             ConfirmSharedKeyView(share: share)
         }

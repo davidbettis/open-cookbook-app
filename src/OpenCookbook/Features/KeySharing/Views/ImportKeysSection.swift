@@ -9,6 +9,7 @@ import SwiftUI
 
 /// Destinations pushed from Settings.
 enum SettingsRoute: Hashable {
+    case claudeKeys
     case addOwnKey
     case shareImportKey
     case openInvitation
@@ -18,6 +19,8 @@ enum SettingsRoute: Hashable {
 struct ImportKeysSection: View {
     @Environment(SharedKeyCoordinator.self) private var coordinator
     let keyStore: any ImportKeyStoring
+    /// Called with `.addOwnKey` or `.openInvitation` from the Add Key menu.
+    let onAdd: (SettingsRoute) -> Void
 
     @State private var entries: [ImportKeyEntry] = []
     @State private var selectedID: UUID?
@@ -68,20 +71,19 @@ struct ImportKeysSection: View {
             }
 
             // Reload hooks sit on this row, which is always present, for the same reason.
-            NavigationLink(value: SettingsRoute.addOwnKey) {
-                Label("Add My Key…", systemImage: "plus")
+            Menu {
+                Button("Enter My Key…", systemImage: "key") { onAdd(.addOwnKey) }
+                Button("Open an Invitation…", systemImage: "envelope.open") { onAdd(.openInvitation) }
+            } label: {
+                Label("Add Key…", systemImage: "plus")
             }
             .onAppear(perform: reload)
             .onChange(of: coordinator.keyRevision) { _, _ in reload() }
             .sheet(item: $reviewShare) { share in
                 ConfirmSharedKeyView(share: share)
             }
-
-            NavigationLink(value: SettingsRoute.openInvitation) {
-                Label("Open an Invitation…", systemImage: "envelope.open")
-            }
         } header: {
-            Text("Claude Keys")
+            Text("Your Keys")
         } footer: {
             Text(ImportKeysText.footer(entries: entries, selectedID: selectedID))
         }
@@ -203,7 +205,7 @@ private struct ImportKeyRow: View {
             ImportKeysSection(keyStore: ImportKeyStore.inMemory([
                 (PreviewKeys.own, .own),
                 (PreviewKeys.shared, .shared(from: "David"))
-            ]))
+            ]), onAdd: { _ in })
         }
     }
     .environment(SharedKeyCoordinator())

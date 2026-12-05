@@ -52,7 +52,7 @@ The QR version is unreleased: main is on 1.0.9, and 1.0.10 only exists on this b
 ## Acceptance Criteria
 
 ### Feature A: Owner setup checklist
-- [ ] AC-A.1: **Settings → Share Access → Share an Import Key…** opens `ShareImportKeyView`.
+- [ ] AC-A.1 (revised 2026-12-05): Settings → Import Recipe has one **Claude Keys** row showing the key imports use. It opens `ClaudeKeysView`, with two sections: **Your Keys** (the key list, and an **Add Key…** menu with **Enter My Key…** and **Open an Invitation…**) and **Shared by You** (the invitations, and **Share a Key…**, which opens `ShareImportKeyView`).
 - [ ] AC-A.2 (revised 2026-12-05): The screen starts with setup instructions as plain text, not toggles, since the app can't check them:
 
   In the Claude Console at platform.claude.com:
@@ -105,9 +105,9 @@ The QR version is unreleased: main is on 1.0.9, and 1.0.10 only exists on this b
   Anthropic verification failures use the existing confirm messages.
 - [ ] AC-C.9: Closing the sheet during **Add Key** cancels the task, and a cancelled task never writes to the key list (unchanged from AC-5.5). If the share was already accepted, it stays accepted, and the link can be opened again.
 
-- [ ] AC-C.10 (added 2026-12-05): **Settings → Claude Keys → Open an Invitation…** lets a recipient paste the link, or a whole message containing it, when tapping it opened a web page instead of the app (Mac browsers, Phase 0). Only `icloud.com/share/` links are accepted; anything else shows "Paste the iCloud link from the invitation." The app looks up the invitation from the link (`CKFetchShareMetadataOperation`), refuses shares outside the `KeyShares` zone ("This link isn't an Open Cookbook invitation."), then shows the same confirmation sheet, and returns to Settings when it closes. The message sent with the link tells recipients about this option.
+- [ ] AC-C.10 (added 2026-12-05): **Settings → Claude Keys → Add Key… → Open an Invitation…** lets a recipient paste the link, or a whole message containing it, when tapping it opened a web page instead of the app (Mac browsers, Phase 0). Only `icloud.com/share/` links are accepted; anything else shows "Paste the iCloud link from the invitation." The app looks up the invitation from the link (`CKFetchShareMetadataOperation`), refuses shares outside the `KeyShares` zone ("This link isn't an Open Cookbook invitation."), then shows the same confirmation sheet, and returns to Claude Keys when it closes. The message sent with the link tells recipients about this option.
 ### Feature D: Owner sees and cleans up shares
-- [ ] AC-D.1: The Share Access section lists a **Shared With** row for each share in the local log: the recipient's name, the masked key, the date, and a status of *Waiting*, *Received* or *Expired*.
+- [ ] AC-D.1: The **Shared by You** section lists a row for each share in the local log: the recipient's name, the masked key, the date, and a status of *Waiting*, *Received* or *Expired*.
 - [ ] AC-D.2: Swiping a *Waiting* row offers **Cancel Invitation**, which deletes the record (and with it the share). For *Received* rows, the action is **Remove from List** and the footer says "To turn off their access, disable this key in the Claude Console", with a link to the Console.
 - [ ] AC-D.3: Each time Settings appears and the app comes to the foreground, the owner's app refreshes its shares from the `KeyShares` zone:
   - If any participant other than the owner is `.accepted`, the log is marked *Received* and the record is deleted. (A participant who leaves goes back to `.pending`, which is why the recipient doesn't leave.)

@@ -21,9 +21,9 @@ struct ShareImportKeyView: View {
             ShareKeyInputSection(viewModel: viewModel)
             createSection
         }
-        .navigationTitle("Share an Import Key")
-        // Once the invitation sheet closes, the workflow is done: go back to Settings,
-        // where Shared With lists the new invitation.
+        .navigationTitle("Share a Key")
+        // Once the invitation sheet closes, the workflow is done: go back to Claude Keys,
+        // where Shared by You lists the new invitation.
         .sheet(item: readyBinding, onDismiss: { dismiss() }) { share in
             InvitationReadySheet(share: share, recipient: viewModel.recipientInput) {
                 viewModel.startOver()

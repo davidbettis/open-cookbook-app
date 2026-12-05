@@ -75,11 +75,6 @@ struct SettingsView: View {
 
                 importRecipeSection
 
-                if importProvider == "claude" {
-                    ImportKeysSection(keyStore: keyStore)
-                    ShareAccessSection()
-                }
-
                 #if DEBUG
                 Section {
                     Button {
@@ -157,6 +152,8 @@ struct SettingsView: View {
             }
             .navigationDestination(for: SettingsRoute.self) { route in
                 switch route {
+                case .claudeKeys:
+                    ClaudeKeysView(keyStore: keyStore)
                 case .addOwnKey:
                     AddOwnKeyView()
                 case .shareImportKey:
@@ -194,6 +191,7 @@ struct SettingsView: View {
                         Text(model.displayName).tag(model.rawValue)
                     }
                 }
+                ClaudeKeysRow(keyStore: keyStore)
             }
         } header: {
             Text("Import Recipe")

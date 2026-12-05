@@ -31,7 +31,7 @@ struct InvitationReadySheet: View {
                 ShareLink(
                     item: share.share.url,
                     subject: Text("Recipe import in Open Cookbook"),
-                    message: Text("I've shared recipe import in Open Cookbook with you. Open this link on your iPhone, iPad, or Mac with Open Cookbook installed. If it opens a web page instead, copy the link, then in Open Cookbook go to Settings → Open an Invitation.")
+                    message: Text("I've shared recipe import in Open Cookbook with you. Open this link on your iPhone, iPad, or Mac with Open Cookbook installed. If it opens a web page instead, copy the link, then in Open Cookbook go to Settings → Claude Keys → Add Key → Open an Invitation.")
                 ) {
                     Label("Send Link…", systemImage: "paperplane")
                         .frame(maxWidth: .infinity)
@@ -39,7 +39,7 @@ struct InvitationReadySheet: View {
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
 
-                Text("You'll see when they've added it under Shared With in Settings.")
+                Text("You'll see when they've added it under Shared by You in Claude Keys.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

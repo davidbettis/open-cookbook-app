@@ -52,14 +52,14 @@ struct ShareAccessSection: View {
             // Hooks sit on this row, which is always present: modifiers on a
             // Section apply to every row in it.
             NavigationLink(value: SettingsRoute.shareImportKey) {
-                Label("Share an Import Key…", systemImage: "person.crop.circle.badge.plus")
+                Label("Share a Key…", systemImage: "person.crop.circle.badge.plus")
             }
             .task { await viewModel.refresh() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { Task { await viewModel.refresh() } }
             }
         } header: {
-            Text(viewModel.entries.isEmpty ? "Share Access" : "Shared With")
+            Text("Shared by You")
         } footer: {
             Text(viewModel.hasReceived
                 ? "To turn off someone's access, disable their key in the Claude Console."
