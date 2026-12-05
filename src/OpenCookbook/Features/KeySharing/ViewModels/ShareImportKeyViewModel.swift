@@ -20,15 +20,13 @@ final class ShareImportKeyViewModel {
         case failed(String)
     }
 
-    static let checklistItems = [
-        "I created a workspace for this person in the Claude Console.",
-        "I set a monthly spending limit on that workspace.",
-        "I created a new key in that workspace."
+    /// Setup the owner does in the Claude Console. Shown as instructions; the app can't check them.
+    static let setupSteps = [
+        "Create a workspace for this person.",
+        "Set a monthly spending limit on that workspace.",
+        "Create a new key in that workspace."
     ]
     static let keyFormatMessage = "That doesn't look like a Claude API key. Keys start with \"\(APIKeyFormat.prefix)\"."
-
-    /// One flag per checklist item. Not remembered: the owner confirms each time.
-    var checklist = Array(repeating: false, count: ShareImportKeyViewModel.checklistItems.count)
 
     /// The recipient's email address or phone number, the one they use with Apple.
     var recipientInput = "" {
@@ -67,10 +65,6 @@ final class ShareImportKeyViewModel {
 
     // MARK: - Derived state
 
-    var isChecklistComplete: Bool {
-        !checklist.contains(false)
-    }
-
     private var normalizedKey: String? {
         APIKeyFormat.normalized(keyInput)
     }
@@ -97,7 +91,7 @@ final class ShareImportKeyViewModel {
     }
 
     var canCreate: Bool {
-        isChecklistComplete && recipientLookup != nil && normalizedKey != nil
+        recipientLookup != nil && normalizedKey != nil
             && isAccountAvailable != false && state != .working
     }
 
@@ -133,7 +127,6 @@ final class ShareImportKeyViewModel {
     func startOver() {
         keyInput = ""
         recipientInput = ""
-        checklist = checklist.map { _ in false }
         state = .editing
     }
 

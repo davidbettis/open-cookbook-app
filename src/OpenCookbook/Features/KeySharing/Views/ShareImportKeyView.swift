@@ -16,7 +16,7 @@ struct ShareImportKeyView: View {
 
     var body: some View {
         Form {
-            ShareKeyChecklistSection(viewModel: viewModel)
+            ShareKeySetupSection()
             ShareKeyInputSection(viewModel: viewModel)
             createSection
         }
@@ -84,15 +84,15 @@ struct CreatedShareItem: Identifiable {
     var id: String { share.recordName }
 }
 
-/// The required setup steps, which the owner confirms one by one.
-private struct ShareKeyChecklistSection: View {
-    @Bindable var viewModel: ShareImportKeyViewModel
-
+/// The setup the owner does in the Claude Console first.
+private struct ShareKeySetupSection: View {
     var body: some View {
         Section {
-            Text("In the Claude Console at platform.claude.com:")
-            ForEach(ShareImportKeyViewModel.checklistItems.indices, id: \.self) { index in
-                Toggle(ShareImportKeyViewModel.checklistItems[index], isOn: $viewModel.checklist[index])
+            VStack(alignment: .leading, spacing: 8) {
+                Text("In the Claude Console at platform.claude.com:")
+                ForEach(Array(ShareImportKeyViewModel.setupSteps.enumerated()), id: \.offset) { index, step in
+                    Text("\(index + 1). \(step)")
+                }
             }
         } header: {
             Text("Before You Share")
@@ -132,7 +132,6 @@ private struct ShareKeyInputSection: View {
                 }
             }
         }
-        .disabled(!viewModel.isChecklistComplete)
     }
 }
 

@@ -53,13 +53,15 @@ The QR version is unreleased: main is on 1.0.9, and 1.0.10 only exists on this b
 
 ### Feature A: Owner setup checklist
 - [ ] AC-A.1: **Settings → Share Access → Share an Import Key…** opens `ShareImportKeyView`.
-- [ ] AC-A.2: The screen starts with three required steps, each a toggle row:
-  1. "I created a workspace for this person in the Claude Console."
-  2. "I set a monthly spending limit on that workspace."
-  3. "I created a new key in that workspace."
+- [ ] AC-A.2 (revised 2026-12-05): The screen starts with setup instructions as plain text, not toggles, since the app can't check them:
 
-  Above the steps, plain text reads "In the Claude Console at platform.claude.com:" (not a link). The footer warns "Never share your main key."
-- [ ] AC-A.3: The key field and the **Share…** button stay disabled until all three steps are checked. The checks aren't remembered between visits.
+  In the Claude Console at platform.claude.com:
+  1. "Create a workspace for this person."
+  2. "Set a monthly spending limit on that workspace."
+  3. "Create a new key in that workspace."
+
+  The footer warns "Never share your main key."
+- [ ] AC-A.3 (revised 2026-12-05): The fields are always enabled. **Check Key & Create Invitation** is enabled once there's a valid recipient and key and iCloud is available.
 - [ ] AC-A.4 (revised 2026-12-02): There's no name field on either side. The recipient's email or phone (AC-B.5) identifies them, and the Shared With list switches to their Apple Account name once they accept. The recipient sees the owner's iCloud name (Phase 0).
 
 ### Feature B: Owner creates and sends the share

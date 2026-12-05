@@ -34,22 +34,19 @@ struct ShareImportKeyViewModelTests {
     }
 
     func fill(_ vm: ShareImportKeyViewModel, key: String = key, recipient: String = "sam@example.com") {
-        vm.checklist = vm.checklist.map { _ in true }
         vm.recipientInput = recipient
         vm.keyInput = key
     }
 
     // MARK: - Form
 
-    @Test("Nothing can be created until every checklist item is confirmed")
-    func checklistRequired() {
+    @Test("Nothing can be created until both fields are filled in")
+    func fieldsRequired() {
         let vm = makeViewModel()
+        #expect(!vm.canCreate)
         vm.recipientInput = "sam@example.com"
+        #expect(!vm.canCreate)
         vm.keyInput = Self.key
-        #expect(!vm.canCreate)
-        vm.checklist = [true, true, false]
-        #expect(!vm.canCreate)
-        vm.checklist = [true, true, true]
         #expect(vm.canCreate)
     }
 
@@ -185,7 +182,6 @@ struct ShareImportKeyViewModelTests {
         vm.startOver()
         #expect(vm.keyInput.isEmpty)
         #expect(vm.recipientInput.isEmpty)
-        #expect(!vm.isChecklistComplete)
         #expect(vm.state == .editing)
 
         fill(vm)
