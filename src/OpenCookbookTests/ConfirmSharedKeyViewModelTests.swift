@@ -90,6 +90,20 @@ struct ConfirmSharedKeyViewModelTests {
         #expect(vm.maskedKey == nil)
     }
 
+    @Test("The sender opening their own invitation is told so, without touching iCloud")
+    func ownInvitation() async {
+        let sharing = FakeKeySharing(contents: Self.contents())
+        let vm = ConfirmSharedKeyViewModel(
+            share: IncomingShare(ownerName: "David Bettis", isOwnInvitation: true),
+            store: ImportKeyStore.inMemory(),
+            sharing: sharing
+        )
+        await vm.load()
+        #expect(vm.state == .unavailable(ConfirmSharedKeyViewModel.ownInvitationMessage))
+        await vm.confirm()
+        #expect(sharing.receiveCount == 0)
+    }
+
     @Test("An expired invitation can't be used")
     func expired() async {
         let vm = makeViewModel(sharing: FakeKeySharing(contents: Self.contents(expiresAt: .distantPast)))

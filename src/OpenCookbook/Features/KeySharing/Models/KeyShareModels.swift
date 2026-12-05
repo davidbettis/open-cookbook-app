@@ -15,16 +15,20 @@ struct IncomingShare: Identifiable {
     let ownerName: String?
     /// The system's description of the share. Nil in tests and previews.
     let metadata: CKShare.Metadata?
+    /// True when the person who sent it opened it. iCloud won't let them accept it.
+    let isOwnInvitation: Bool
 
     init(metadata: CKShare.Metadata) {
         self.metadata = metadata
+        isOwnInvitation = metadata.participantRole == .owner
         let name = metadata.ownerIdentity.nameComponents.map { PersonNameComponentsFormatter().string(from: $0) }
         ownerName = (name?.isEmpty ?? true) ? nil : name
     }
 
     #if DEBUG
-    init(ownerName: String?) {
+    init(ownerName: String?, isOwnInvitation: Bool = false) {
         self.ownerName = ownerName
+        self.isOwnInvitation = isOwnInvitation
         metadata = nil
     }
     #endif

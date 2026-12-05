@@ -26,6 +26,8 @@ final class ConfirmSharedKeyViewModel {
         case unavailable(String)
     }
 
+    static let ownInvitationMessage = "You sent this invitation. Open it on the device of the person you sent it to."
+
     /// The `@AppStorage` key SettingsView uses for the import provider picker.
     static let importProviderDefaultsKey = "importProvider"
 
@@ -105,6 +107,10 @@ final class ConfirmSharedKeyViewModel {
     /// after accepting instead.
     func load() async {
         guard state == .loading else { return }
+        guard !share.isOwnInvitation else {
+            state = .unavailable(Self.ownInvitationMessage)
+            return
+        }
         if let contents = await sharing.preview(share) {
             state = classify(contents) ?? .review
         } else {
