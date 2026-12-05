@@ -11,6 +11,7 @@ import SwiftUI
 enum SettingsRoute: Hashable {
     case addOwnKey
     case shareImportKey
+    case openInvitation
 }
 
 /// Lists the person's keys, marks the one imports use, and offers ways to add more.
@@ -74,6 +75,10 @@ struct ImportKeysSection: View {
             .onChange(of: coordinator.keyRevision) { _, _ in reload() }
             .sheet(item: $reviewShare) { share in
                 ConfirmSharedKeyView(share: share)
+            }
+
+            NavigationLink(value: SettingsRoute.openInvitation) {
+                Label("Open an Invitation…", systemImage: "envelope.open")
             }
         } header: {
             Text("Claude Keys")

@@ -31,7 +31,7 @@ struct InvitationReadySheet: View {
                 ShareLink(
                     item: share.share.url,
                     subject: Text("Recipe import in Open Cookbook"),
-                    message: Text("I've shared recipe import in Open Cookbook with you. Open this link on your iPhone, iPad, or Mac with Open Cookbook installed.")
+                    message: Text("I've shared recipe import in Open Cookbook with you. Open this link on your iPhone, iPad, or Mac with Open Cookbook installed. If it opens a web page instead, copy the link, then in Open Cookbook go to Settings → Open an Invitation.")
                 ) {
                     Label("Send Link…", systemImage: "paperplane")
                         .frame(maxWidth: .infinity)

@@ -55,6 +55,25 @@ struct CloudKitKeySharing: Sendable {
         return digits.count >= 7 ? CKUserIdentity.LookupInfo(phoneNumber: digits) : nil
     }
 
+    /// Finds an iCloud share link in pasted text, such as a whole message.
+    static func invitationURL(in text: String) -> URL? {
+        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return nil }
+        let range = NSRange(text.startIndex..., in: text)
+        for match in detector.matches(in: text, range: range) {
+            guard let url = match.url,
+                  var components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+                  ["http", "https"].contains(components.scheme?.lowercased()),
+                  let host = components.host?.lowercased(),
+                  host == "icloud.com" || host == "www.icloud.com",
+                  components.path.hasPrefix("/share/"),
+                  components.path.count > "/share/".count else { continue }
+            components.scheme = "https"
+            components.host = "www.icloud.com"
+            if let normalized = components.url { return normalized }
+        }
+        return nil
+    }
+
     static func decode(_ record: CKRecord) throws(KeyShareError) -> SharedKeyRecordContents {
         guard record.recordType == recordType,
               let key = record.encryptedValues[Field.key] as? String else {
@@ -173,6 +192,34 @@ extension CloudKitKeySharing: KeySharing {
     }
 
     // MARK: - Recipient
+
+    func incomingShare(from url: URL) async throws(KeyShareError) -> IncomingShare {
+        let result: Result<CKShare.Metadata, Error> = await withCheckedContinuation { continuation in
+            let operation = CKFetchShareMetadataOperation(shareURLs: [url])
+            let found = ResultBox<Result<CKShare.Metadata, Error>>()
+            operation.perShareMetadataResultBlock = { _, result in
+                found.value = result
+            }
+            operation.fetchShareMetadataResultBlock = { result in
+                if case .failure(let error) = result, found.value == nil {
+                    found.value = .failure(error)
+                }
+                continuation.resume(returning: found.value ?? .failure(KeyShareError.unavailable))
+            }
+            container.add(operation)
+        }
+        switch result {
+        case .success(let metadata):
+            guard metadata.share.recordID.zoneID.zoneName == Self.zoneName else {
+                throw .notKeyInvitation
+            }
+            return IncomingShare(metadata: metadata)
+        case .failure(let error):
+            let mapped = KeyShareError.from(error)
+            logger.error("Couldn't open an invitation link: \(mapped.logLabel, privacy: .public) [\(KeyShareError.diagnostic(error), privacy: .public)]")
+            throw mapped
+        }
+    }
 
     func preview(_ share: IncomingShare) async -> SharedKeyRecordContents? {
         guard let url = share.metadata?.share.url else { return nil }

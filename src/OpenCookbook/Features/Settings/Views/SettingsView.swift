@@ -161,6 +161,8 @@ struct SettingsView: View {
                     AddOwnKeyView()
                 case .shareImportKey:
                     ShareImportKeyView()
+                case .openInvitation:
+                    OpenInvitationView()
                 }
             }
             .alert("Error Loading Samples", isPresented: $showSampleLoadError) {

@@ -83,6 +83,8 @@ enum KeyShareError: LocalizedError, Equatable {
     case recipientNotFound
     /// An iCloud error with no specific meaning here.
     case unexpected
+    /// A share link that isn't for an Open Cookbook key.
+    case notKeyInvitation
 
     var errorDescription: String? {
         switch self {
@@ -94,6 +96,7 @@ enum KeyShareError: LocalizedError, Equatable {
         case .saveFailed: return "Couldn't create the invitation. Check your connection and try again."
         case .recipientNotFound: return "Couldn't find an Apple Account for that email address or phone number. Use the one they use with Apple."
         case .unexpected: return "Something went wrong with iCloud. Try again in a moment."
+        case .notKeyInvitation: return "This link isn't an Open Cookbook invitation."
         }
     }
 
@@ -133,6 +136,7 @@ enum KeyShareError: LocalizedError, Equatable {
         case .saveFailed: return "save failed"
         case .recipientNotFound: return "recipient not found"
         case .unexpected: return "unexpected"
+        case .notKeyInvitation: return "not a key invitation"
         }
     }
 }
@@ -148,6 +152,8 @@ protocol KeySharing {
     func outgoingShares() async throws(KeyShareError) -> [OutgoingShare]
     /// Deletes an invitation, which ends access to its link.
     func deleteShare(recordName: String, shareRecordName: String) async throws(KeyShareError)
+    /// Looks up an invitation from its link, for when the system didn't hand it to the app.
+    func incomingShare(from url: URL) async throws(KeyShareError) -> IncomingShare
     /// Reads the record without accepting. Nil when it can't be read yet.
     func preview(_ share: IncomingShare) async -> SharedKeyRecordContents?
     /// Accepts the share, so the owner sees it was received, and reads the record.

@@ -74,6 +74,10 @@ final class FakeKeySharing: KeySharing {
     var createError: KeyShareError?
     var deleteError: KeyShareError?
     var outgoing: [OutgoingShare] = []
+    /// What opening a link returns. Nil makes it fail with `openError`.
+    var linkedShare: IncomingShare? = IncomingShare(ownerName: "David Bettis")
+    var openError: KeyShareError = .unavailable
+    private(set) var openedURLs: [URL] = []
 
     private(set) var receiveCount = 0
     private(set) var created: [(key: String, recipient: CKUserIdentity.LookupInfo)] = []
@@ -107,6 +111,12 @@ final class FakeKeySharing: KeySharing {
         if let deleteError { throw deleteError }
         deleted.append(recordName)
         outgoing.removeAll { $0.recordName == recordName }
+    }
+
+    func incomingShare(from url: URL) async throws(KeyShareError) -> IncomingShare {
+        openedURLs.append(url)
+        guard let linkedShare else { throw openError }
+        return linkedShare
     }
 
     func preview(_ share: IncomingShare) async -> SharedKeyRecordContents? {
