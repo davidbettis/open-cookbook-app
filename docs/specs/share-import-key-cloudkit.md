@@ -300,7 +300,7 @@ Unit tests use Swift Testing with `FakeKeySharing`, `InMemorySecretStorage` and 
 3. **Recipient.** Receiving states in `ConfirmSharedKeyViewModel` and the view, leaving the share, and errors, with tests.
 4. **Owner.** The checklist, the recipient field, the duplicate warning, `ShareLink`, the **Shared With** rows, refresh and cancel, with tests.
 5. **Ship prep.**
-   - Deploy the schema to Production.
+   - ~~Deploy the schema to Production.~~ Done 2026-12-05.
    - Update `PRIVACY.md`: the key passes through the owner's and recipient's iCloud, end-to-end encrypted, never through our servers.
    - Update `README.md`, `RELEASES.md` and the feature PRD.
    - Run the manual matrix, including the TestFlight row.
