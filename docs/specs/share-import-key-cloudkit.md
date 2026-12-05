@@ -58,7 +58,7 @@ The QR version is unreleased: main is on 1.0.9, and 1.0.10 only exists on this b
   2. "I set a monthly spending limit on that workspace."
   3. "I created a new key in that workspace."
 
-  There's an **Open the Claude Console** link, and the warning "Never share your main key."
+  Above the steps, plain text reads "In the Claude Console at platform.claude.com:" (not a link). The footer warns "Never share your main key."
 - [ ] AC-A.3: The key field and the **Share…** button stay disabled until all three steps are checked. The checks aren't remembered between visits.
 - [ ] AC-A.4 (revised 2026-12-02): There's no name field on either side. The recipient's email or phone (AC-B.5) identifies them, and the Shared With list switches to their Apple Account name once they accept. The recipient sees the owner's iCloud name (Phase 0).
 

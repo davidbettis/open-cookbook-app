@@ -86,16 +86,14 @@ struct CreatedShareItem: Identifiable {
 
 /// The required setup steps, which the owner confirms one by one.
 private struct ShareKeyChecklistSection: View {
-    // Force unwrap is safe: a fixed, valid URL literal.
-    private static let consoleURL = URL(string: "https://platform.claude.com")!
     @Bindable var viewModel: ShareImportKeyViewModel
 
     var body: some View {
         Section {
+            Text("In the Claude Console at platform.claude.com:")
             ForEach(ShareImportKeyViewModel.checklistItems.indices, id: \.self) { index in
                 Toggle(ShareImportKeyViewModel.checklistItems[index], isOn: $viewModel.checklist[index])
             }
-            Link("Open the Claude Console", destination: Self.consoleURL)
         } header: {
             Text("Before You Share")
         } footer: {
