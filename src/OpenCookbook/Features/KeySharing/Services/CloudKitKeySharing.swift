@@ -115,8 +115,9 @@ extension CloudKitKeySharing: KeySharing {
                 shareRecordName: share.recordID.recordName
             )
         } catch {
-            let mapped = KeyShareError.from(error)
-            logger.error("Couldn't create a key share: \(mapped.logLabel, privacy: .public)")
+            var mapped = KeyShareError.from(error)
+            if mapped == .unexpected { mapped = .saveFailed }
+            logger.error("Couldn't create a key share: \(mapped.logLabel, privacy: .public) [\(KeyShareError.diagnostic(error), privacy: .public)]")
             throw mapped
         }
     }
@@ -143,6 +144,7 @@ extension CloudKitKeySharing: KeySharing {
         } catch let error as CKError where error.code == .zoneNotFound {
             return []
         } catch {
+            logger.error("Couldn't list key shares: [\(KeyShareError.diagnostic(error), privacy: .public)]")
             throw KeyShareError.from(error)
         }
 
@@ -165,6 +167,7 @@ extension CloudKitKeySharing: KeySharing {
         } catch let error as CKError where error.code == .unknownItem || error.code == .zoneNotFound {
             return
         } catch {
+            logger.error("Couldn't delete a key share: [\(KeyShareError.diagnostic(error), privacy: .public)]")
             throw KeyShareError.from(error)
         }
     }
@@ -191,14 +194,17 @@ extension CloudKitKeySharing: KeySharing {
 
     func receive(_ share: IncomingShare) async throws(KeyShareError) -> SharedKeyRecordContents {
         guard let metadata = share.metadata else { throw .unavailable }
+        var step = "accept"
         do {
             _ = try await container.accept(metadata)
+            step = "fetch"
             let rootID = metadata.hierarchicalRootRecordID ?? metadata.share.recordID
             let record = try await container.sharedCloudDatabase.record(for: rootID)
+            step = "decode"
             return try Self.decode(record)
         } catch {
             let mapped = KeyShareError.from(error)
-            logger.error("Couldn't receive a key share: \(mapped.logLabel, privacy: .public)")
+            logger.error("Couldn't receive a key share at \(step, privacy: .public): \(mapped.logLabel, privacy: .public) [\(KeyShareError.diagnostic(error), privacy: .public)]")
             throw mapped
         }
     }

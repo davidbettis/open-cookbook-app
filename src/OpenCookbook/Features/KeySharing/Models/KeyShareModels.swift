@@ -77,6 +77,8 @@ enum KeyShareError: LocalizedError, Equatable {
     case expired
     case saveFailed
     case recipientNotFound
+    /// An iCloud error with no specific meaning here.
+    case unexpected
 
     var errorDescription: String? {
         switch self {
@@ -87,6 +89,7 @@ enum KeyShareError: LocalizedError, Equatable {
         case .expired: return "This invitation has expired."
         case .saveFailed: return "Couldn't create the invitation. Check your connection and try again."
         case .recipientNotFound: return "Couldn't find an Apple Account for that email address or phone number. Use the one they use with Apple."
+        case .unexpected: return "Something went wrong with iCloud. Try again in a moment."
         }
     }
 
@@ -101,8 +104,18 @@ enum KeyShareError: LocalizedError, Equatable {
         case .networkUnavailable, .networkFailure, .serviceUnavailable, .requestRateLimited, .zoneBusy:
             return .network
         default:
-            return .saveFailed
+            return .unexpected
         }
+    }
+
+    /// The error's domain and code, and its underlying error's, for logs. Holds no secrets.
+    static func diagnostic(_ error: Error) -> String {
+        let nsError = error as NSError
+        var text = "\(nsError.domain) \(nsError.code)"
+        if let underlying = nsError.userInfo[NSUnderlyingErrorKey] as? NSError {
+            text += " (underlying \(underlying.domain) \(underlying.code))"
+        }
+        return text
     }
 
     /// A short, secret-free label for logs.
@@ -115,6 +128,7 @@ enum KeyShareError: LocalizedError, Equatable {
         case .expired: return "expired"
         case .saveFailed: return "save failed"
         case .recipientNotFound: return "recipient not found"
+        case .unexpected: return "unexpected"
         }
     }
 }

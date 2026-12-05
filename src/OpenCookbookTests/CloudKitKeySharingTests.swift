@@ -53,7 +53,7 @@ struct CloudKitKeySharingTests {
         #expect(KeyShareError.from(CKError(.unknownItem)) == .unavailable)
         #expect(KeyShareError.from(CKError(.participantMayNeedVerification)) == .unavailable)
         #expect(KeyShareError.from(CKError(.networkUnavailable)) == .network)
-        #expect(KeyShareError.from(CKError(.quotaExceeded)) == .saveFailed)
+        #expect(KeyShareError.from(CKError(.quotaExceeded)) == .unexpected)
         #expect(KeyShareError.from(URLError(.notConnectedToInternet)) == .network)
     }
 
