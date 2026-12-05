@@ -323,7 +323,8 @@ Unit tests use Swift Testing with `FakeKeySharing`, `InMemorySecretStorage` and 
 - **The recipient sees the owner's name** from the share's iCloud owner identity. The confirmation sheet uses it, so the owner doesn't type their own name.
 **2026-12-05, real screens, debug builds**
 - After the invitee added the key, the owner's **Shared With** refresh saw *accepted* and deleted the invitation. Opening the same link afterward, as the owner, showed an error. So the link stops working once it's been used (AC-D.3).
-- Still to check: a link tied to an email address opened by a different account (the phone-number version is covered above); Mac; a device without the app; sending through Messages.
+- **Mac (Designed for iPad):** with the app running from Xcode, opening the link from Gmail opened the browser at an iCloud sign-in page, not the app. macOS doesn't hand share links to Designed-for-iPad apps, so Mac recipients need a way to paste the link into the app (Open Question 3).
+- Still to check: a link tied to an email address opened by a different account (the phone-number version is covered above); a device without the app; sending through Messages.
 
 ## Open Questions
 
