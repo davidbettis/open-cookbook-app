@@ -35,6 +35,7 @@ struct OpenCookbookApp: App {
             // chosen. Sheets attach their own hosts, so one that arrives while a
             // sheet is open appears over it.
             .sharedKeyHost(isEnabled: folderManager.selectedFolderURL != nil)
+            .keyShareCleanup()
             .environment(sharedKeyCoordinator)
             .onAppear {
                 sharedKeyCoordinator.becomeCurrent()

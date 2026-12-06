@@ -113,6 +113,7 @@ The QR version is unreleased: main is on 1.0.9, and 1.0.10 only exists on this b
   - If any participant other than the owner is `.accepted`, the log is marked *Received* and the record is deleted. (A participant who leaves goes back to `.pending`, which is why the recipient doesn't leave.)
   - Shares with no invited participants after 1 hour (the share sheet was dismissed) are deleted, and their log entry is removed.
   - Shares past `expiresAt` (7 days) are deleted and marked *Expired*.
+- [ ] AC-D.3a (added 2026-12-05): The same cleanup also runs when the app starts or comes back to the front, but only if this device's log has an invitation still *Waiting*, so most launches make no iCloud request. The log is per device while iCloud is per account, so an invitation that isn't in this device's log was sent from another device: it's left for that device to mark *Received*, and only deleted here once it has expired.
 - [ ] AC-D.4: The log is a non-secret list in `UserDefaults` (`keyShareLog`): id, record name, recipient name, masked key, fingerprint, created date, and status. It never holds the key.
 
 ### Carried over unchanged

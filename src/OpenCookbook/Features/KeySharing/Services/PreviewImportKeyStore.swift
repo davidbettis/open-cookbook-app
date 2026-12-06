@@ -80,6 +80,7 @@ final class FakeKeySharing: KeySharing {
     private(set) var openedURLs: [URL] = []
 
     private(set) var receiveCount = 0
+    private(set) var listCount = 0
     private(set) var created: [(key: String, recipient: CKUserIdentity.LookupInfo)] = []
     private(set) var deleted: [String] = []
 
@@ -104,7 +105,8 @@ final class FakeKeySharing: KeySharing {
     }
 
     func outgoingShares() async throws(KeyShareError) -> [OutgoingShare] {
-        outgoing
+        listCount += 1
+        return outgoing
     }
 
     func deleteShare(recordName: String, shareRecordName: String) async throws(KeyShareError) {

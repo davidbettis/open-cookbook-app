@@ -36,6 +36,14 @@ final class ShareAccessViewModel {
         entries = log.entries()
     }
 
+    /// Cleans up only if this device has an invitation still waiting, so most
+    /// launches make no iCloud request. Run when the app starts or comes back.
+    func refreshIfWaiting() async {
+        reload()
+        guard entries.contains(where: { $0.status == .waiting }) else { return }
+        await refresh()
+    }
+
     /// Checks each invitation in iCloud. An accepted invitation is marked received
     /// and deleted, so its link stops working; an expired one is deleted too.
     func refresh() async {
@@ -50,6 +58,12 @@ final class ShareAccessViewModel {
 
         for share in outgoing {
             let entry = log.entries().first { $0.recordName == share.recordName }
+            let isExpired = share.expiresAt.map { $0 < now() } ?? false
+            guard entry != nil || isExpired else {
+                // Sent from another device on this account. Leave it for that device,
+                // so it can mark the invitation received; only clean it up once expired.
+                continue
+            }
             if let invitee = share.acceptedInvitee {
                 // If the delete fails, the share is still listed next time and is retried.
                 try? await sharing.deleteShare(recordName: share.recordName, shareRecordName: share.shareRecordName)
@@ -58,7 +72,7 @@ final class ShareAccessViewModel {
                     entry.recipientName = invitee.name
                     log.update(entry)
                 }
-            } else if let expiresAt = share.expiresAt, expiresAt < now() {
+            } else if isExpired {
                 try? await sharing.deleteShare(recordName: share.recordName, shareRecordName: share.shareRecordName)
                 if var entry, entry.status == .waiting {
                     entry.status = .expired

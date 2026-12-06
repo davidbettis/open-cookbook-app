@@ -93,6 +93,30 @@ struct ShareAccessViewModelTests {
         #expect(vm.entries.count == 1)
     }
 
+    @Test("At launch, nothing is checked in iCloud unless an invitation is waiting")
+    func refreshIfWaiting() async {
+        let (idle, idleSharing, _) = make([Self.entry(1, status: .received)], outgoing: [Self.outgoing(1, status: .accepted)])
+        await idle.refreshIfWaiting()
+        #expect(idleSharing.listCount == 0)
+
+        let (busy, busySharing, _) = make([Self.entry(1)], outgoing: [Self.outgoing(1, status: .accepted)])
+        await busy.refreshIfWaiting()
+        #expect(busySharing.listCount == 1)
+        #expect(busy.entries.first?.status == .received)
+    }
+
+    @Test("Another device's invitation is left alone until it expires")
+    func otherDevice() async {
+        let (vm, sharing, _) = make([Self.entry(1)], outgoing: [
+            Self.outgoing(2, status: .accepted),
+            Self.outgoing(3, status: .pending),
+            Self.outgoing(4, status: .pending, expiresIn: -Self.day)
+        ])
+        await vm.refresh()
+        #expect(sharing.deleted == ["record-4"])
+        #expect(vm.entries.count == 1)
+    }
+
     @Test("Cancel deletes the invitation and removes it from the list")
     func cancel() async {
         let entry = Self.entry(1)
