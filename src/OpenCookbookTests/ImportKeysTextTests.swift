@@ -29,14 +29,14 @@ struct ImportKeysTextTests {
         #expect(ImportKeysText.footer(entries: [anonymous], selectedID: anonymous.id) == "Imports are billed to the person who shared this key. Tap another key to switch.")
     }
 
-    @Test("The remove message says what happens to imports")
+    @Test("The remove message says it leaves all devices and what happens to imports")
     func removeMessage() {
         let own = Self.entry(.own)
         let otherOwn = Self.entry(.own)
         let shared = Self.entry(.shared(from: "David"))
 
-        #expect(ImportKeysText.removeMessage(for: shared, entries: [own, shared], selectedID: own.id) == "You can add it again later.")
-        #expect(ImportKeysText.removeMessage(for: own, entries: [own, otherOwn], selectedID: own.id) == "Imports will switch to your newest own key.")
-        #expect(ImportKeysText.removeMessage(for: own, entries: [own, shared], selectedID: own.id) == "You won't be able to import recipes until you choose another key.")
+        #expect(ImportKeysText.removeMessage(for: shared, entries: [own, shared], selectedID: own.id) == "It's removed from all your devices. You can add it again later.")
+        #expect(ImportKeysText.removeMessage(for: own, entries: [own, otherOwn], selectedID: own.id) == "It's removed from all your devices. Imports will switch to your newest own key.")
+        #expect(ImportKeysText.removeMessage(for: own, entries: [own, shared], selectedID: own.id) == "It's removed from all your devices. You won't be able to import recipes until you choose another key.")
     }
 }

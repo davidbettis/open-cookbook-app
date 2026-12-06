@@ -32,9 +32,9 @@ struct SharedKeyMessagesTests {
     @Test("Revoked shared key names the sharer")
     func importRevoked() {
         #expect(SharedKeyMessages.importFailure(.invalidAPIKey, source: .shared(from: "David"))
-            == "The key shared by David no longer works. Ask them for a new key.")
+            == "The key shared by David no longer works. Ask them to send a new one.")
         #expect(SharedKeyMessages.importFailure(.invalidAPIKey, source: .shared(from: nil))
-            == "The shared key no longer works. Ask the person who shared it for a new key.")
+            == "The shared key no longer works. Ask the person who shared it to send a new one.")
     }
 
     @Test("Shared key over its limit names the sharer")
@@ -50,7 +50,7 @@ struct SharedKeyMessagesTests {
     @Test("Shared invalid key shows the sharer message")
     func importTextSharedInvalid() {
         #expect(SharedKeyMessages.importFailureText(.invalidAPIKey, source: .shared(from: "David"))
-            == "The key shared by David no longer works. Ask them for a new key.")
+            == "The key shared by David no longer works. Ask them to send a new one.")
     }
 
     @Test("Shared key over its limit shows the sharer limit message")

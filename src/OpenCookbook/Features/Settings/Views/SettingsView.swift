@@ -75,10 +75,6 @@ struct SettingsView: View {
 
                 importRecipeSection
 
-                if importProvider == "claude" {
-                    ImportKeysSection(keyStore: keyStore)
-                }
-
                 #if DEBUG
                 Section {
                     Button {
@@ -154,12 +150,7 @@ struct SettingsView: View {
                     }
                 )
             }
-            .navigationDestination(for: SettingsRoute.self) { route in
-                switch route {
-                case .addOwnKey:
-                    AddOwnKeyView()
-                }
-            }
+            .settingsRouteDestinations(keyStore: keyStore)
             .alert("Error Loading Samples", isPresented: $showSampleLoadError) {
                 Button("OK", role: .cancel) {}
             } message: {
@@ -189,6 +180,7 @@ struct SettingsView: View {
                         Text(model.displayName).tag(model.rawValue)
                     }
                 }
+                ClaudeKeysRow(keyStore: keyStore)
             }
         } header: {
             Text("Import Recipe")

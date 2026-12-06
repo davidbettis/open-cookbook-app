@@ -131,6 +131,7 @@ struct RecipeDetailView: View {
                         currentRecipeFile = savedRecipeFile
                     }
                 )
+                .sharedKeyHost()
             }
         }
         .confirmationDialog(

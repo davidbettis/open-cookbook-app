@@ -100,6 +100,7 @@ struct RecipeListSplitView: View {
                 tagFrequencies: RecipeSearchService.computeTagFrequencies(from: viewModel.recipeStore.recipes),
                 onSave: { _ in viewModel.syncSearchService() }
             )
+            .sharedKeyHost()
         }
         .fullScreenCover(item: $importedFormViewModel) { formVM in
             RecipeFormView(
@@ -108,12 +109,14 @@ struct RecipeListSplitView: View {
                 tagFrequencies: RecipeSearchService.computeTagFrequencies(from: viewModel.recipeStore.recipes),
                 onSave: { _ in viewModel.syncSearchService() }
             )
+            .sharedKeyHost()
         }
         .sheet(item: $importSource) { source in
             ImportRecipeView(
                 initialSource: source,
                 tagPrompt: RecipeSearchService.tagFrequencyPrompt(from: viewModel.recipeStore.recipes)
             )
+            .sharedKeyHost()
         }
         .onReceive(NotificationCenter.default.publisher(for: .importRecipeCompleted)) { notification in
             guard let markdown = notification.userInfo?["markdown"] as? String else { return }

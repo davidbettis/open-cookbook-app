@@ -9,6 +9,7 @@ import SwiftUI
 
 @main
 struct OpenCookbookApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var folderManager = FolderManager()
     @State private var sharedKeyCoordinator = SharedKeyCoordinator()
     @State private var showError: FolderError?
@@ -29,8 +30,16 @@ struct OpenCookbookApp: App {
                     OnboardingView(folderManager: folderManager) { }
                 }
             }
+            // Inside .environment so the host can read the coordinator. An invitation
+            // opened during onboarding waits in memory and appears once a folder is
+            // chosen. Sheets attach their own hosts, so one that arrives while a
+            // sheet is open appears over it.
+            .sharedKeyHost(isEnabled: folderManager.selectedFolderURL != nil)
+            .keyShareCleanup()
             .environment(sharedKeyCoordinator)
             .onAppear {
+                sharedKeyCoordinator.becomeCurrent()
+
                 // Load saved folder on launch
                 do {
                     try folderManager.loadSavedFolder()

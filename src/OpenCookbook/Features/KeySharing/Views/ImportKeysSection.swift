@@ -9,17 +9,43 @@ import SwiftUI
 
 /// Destinations pushed from Settings.
 enum SettingsRoute: Hashable {
+    case claudeKeys
     case addOwnKey
+    case shareImportKey
+    case openInvitation
+}
+
+extension View {
+    /// Pushes the Claude Keys screens. Used by Settings and by the Import sheet's
+    /// link to Claude Keys, which has its own navigation stack.
+    func settingsRouteDestinations(keyStore: any ImportKeyStoring) -> some View {
+        navigationDestination(for: SettingsRoute.self) { route in
+            switch route {
+            case .claudeKeys:
+                ClaudeKeysView(keyStore: keyStore)
+            case .addOwnKey:
+                AddOwnKeyView()
+            case .shareImportKey:
+                ShareImportKeyView()
+            case .openInvitation:
+                OpenInvitationView()
+            }
+        }
+    }
 }
 
 /// Lists the person's keys, marks the one imports use, and offers ways to add more.
 struct ImportKeysSection: View {
     @Environment(SharedKeyCoordinator.self) private var coordinator
     let keyStore: any ImportKeyStoring
+    /// Called with `.addOwnKey` or `.openInvitation` from the Add Key menu.
+    let onAdd: (SettingsRoute) -> Void
 
     @State private var entries: [ImportKeyEntry] = []
     @State private var selectedID: UUID?
     @State private var entryToRemove: ImportKeyEntry?
+    /// An invitation opened while another screen couldn't show it.
+    @State private var reviewShare: IncomingShare?
 
     var body: some View {
         Section {
@@ -54,14 +80,29 @@ struct ImportKeysSection: View {
                 ))
             }
 
+            if coordinator.pendingShare != nil {
+                Button {
+                    reviewShare = coordinator.pendingShare
+                    coordinator.pendingShare = nil
+                } label: {
+                    Label("Review Shared Key…", systemImage: "key")
+                }
+            }
+
             // Reload hooks sit on this row, which is always present, for the same reason.
-            NavigationLink(value: SettingsRoute.addOwnKey) {
-                Label("Add My Key…", systemImage: "plus")
+            Menu {
+                Button("Enter My Key…", systemImage: "key") { onAdd(.addOwnKey) }
+                Button("Open an Invitation…", systemImage: "envelope.open") { onAdd(.openInvitation) }
+            } label: {
+                Label("Add Key…", systemImage: "plus")
             }
             .onAppear(perform: reload)
             .onChange(of: coordinator.keyRevision) { _, _ in reload() }
+            .sheet(item: $reviewShare) { share in
+                ConfirmSharedKeyView(share: share)
+            }
         } header: {
-            Text("Claude Keys")
+            Text("Your Keys")
         } footer: {
             Text(ImportKeysText.footer(entries: entries, selectedID: selectedID))
         }
@@ -117,7 +158,7 @@ private struct RemoveKeyConfirmation: ViewModifier {
 enum ImportKeysText {
     static func footer(entries: [ImportKeyEntry], selectedID: UUID?) -> String {
         if entries.isEmpty {
-            return "Open Cookbook uses Claude to import recipes from websites and photos. Add your Claude API key to get started."
+            return "Open Cookbook uses Claude to import recipes from websites and photos. Add your Claude API key, or open an invitation someone sent you."
         }
         guard let selected = entries.first(where: { $0.id == selectedID }) else {
             return "Tap a key to use it for imports."
@@ -129,13 +170,14 @@ enum ImportKeysText {
     }
 
     static func removeMessage(for entry: ImportKeyEntry, entries: [ImportKeyEntry], selectedID: UUID?) -> String {
+        let allDevices = "It's removed from all your devices."
         guard entry.id == selectedID else {
-            return "You can add it again later."
+            return "\(allDevices) You can add it again later."
         }
         let otherOwnKey = entries.contains { $0.id != entry.id && $0.source == .own }
         return otherOwnKey
-            ? "Imports will switch to your newest own key."
-            : "You won't be able to import recipes until you choose another key."
+            ? "\(allDevices) Imports will switch to your newest own key."
+            : "\(allDevices) You won't be able to import recipes until you choose another key."
     }
 }
 
@@ -183,7 +225,7 @@ private struct ImportKeyRow: View {
             ImportKeysSection(keyStore: ImportKeyStore.inMemory([
                 (PreviewKeys.own, .own),
                 (PreviewKeys.shared, .shared(from: "David"))
-            ]))
+            ]), onAdd: { _ in })
         }
     }
     .environment(SharedKeyCoordinator())

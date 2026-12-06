@@ -283,9 +283,9 @@ struct ImportRecipeViewModelTests {
 
     @Test("A key that can't be read from the Keychain says so")
     func importKeyUnreadable() async {
-        let secrets = InMemorySecretStorage()
-        let store = ImportKeyStore.inMemory([(APIKeyFormatTests.fakeKey(), .own)], secrets: secrets)
-        secrets.readError = .readFailed(-25308)
+        let vault = InMemoryKeyVault()
+        let store = ImportKeyStore.inMemory([(APIKeyFormatTests.fakeKey(), .own)], vault: vault)
+        vault.readError = .readFailed(-25308)
         let vm = ImportRecipeViewModel(keyStore: store)
         vm.urlText = "https://example.com/recipe"
 
