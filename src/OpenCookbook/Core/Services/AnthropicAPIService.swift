@@ -21,6 +21,8 @@ class AnthropicAPIService {
         case imageTooLarge
         /// The workspace spend limit or the account's credit is used up.
         case usageLimitReached(message: String)
+        /// Claude declined the request.
+        case refused
 
         var errorDescription: String? {
             switch self {
@@ -38,6 +40,7 @@ class AnthropicAPIService {
             case .imageTooLarge: return "The image is too large. Try a smaller photo or lower resolution."
             case .usageLimitReached:
                 return "Your Anthropic account has reached its usage or credit limit. Check your plan in the Claude Console."
+            case .refused: return "Claude declined to import this. Try a different page or photo."
             }
         }
 
@@ -52,45 +55,87 @@ class AnthropicAPIService {
             case (.notARecipe, .notARecipe): return true
             case (.imageTooLarge, .imageTooLarge): return true
             case (.usageLimitReached, .usageLimitReached): return true
+            case (.refused, .refused): return true
             default: return false
             }
         }
     }
 
+    /// The model family imports use. Each import runs the family's newest
+    /// version, found by `ClaudeModelResolver`.
     enum ClaudeModel: String, CaseIterable, Identifiable, Sendable {
-        case haiku = "claude-haiku-4-5-20251001"
-        case sonnet = "claude-sonnet-4-6"
-        case opus = "claude-opus-4-6"
+        case haiku
+        case sonnet
+        case opus
+
+        static let defaultModel: ClaudeModel = .sonnet
 
         var id: String { rawValue }
 
         var displayName: String {
             switch self {
-            case .haiku: return "Haiku 4.5 (fastest)"
-            case .sonnet: return "Sonnet 4.6 (balanced)"
-            case .opus: return "Opus 4.6 (most capable)"
+            case .haiku: return "Haiku (fastest)"
+            case .sonnet: return "Sonnet (balanced)"
+            case .opus: return "Opus (most capable)"
             }
+        }
+
+        /// Every version of the family starts with this, e.g. "claude-opus-5-5".
+        var idPrefix: String { "claude-\(rawValue)-" }
+
+        /// The newest version when this build was made, used until the
+        /// Models API says otherwise.
+        var fallbackID: String {
+            switch self {
+            case .haiku: return "claude-haiku-5-5"
+            case .sonnet: return "claude-sonnet-5-5"
+            case .opus: return "claude-opus-5-5"
+            }
+        }
+
+        /// The web fetch tool version. Sonnet and Opus support the version
+        /// with dynamic filtering; Haiku keeps the basic one.
+        var webFetchToolType: String {
+            switch self {
+            case .haiku: return "web_fetch_20250910"
+            case .sonnet, .opus: return "web_fetch_20260209"
+            }
+        }
+
+        /// Reads the stored setting. Earlier builds stored a model ID such as
+        /// "claude-sonnet-4-6"; those map to their family.
+        init(storedValue: String) {
+            self = ClaudeModel(rawValue: storedValue)
+                ?? ClaudeModel.allCases.first { storedValue.contains($0.rawValue) }
+                ?? .defaultModel
         }
     }
 
     private static let apiURL = URL(string: "https://api.anthropic.com/v1/messages")!
+    private static let modelsURL = URL(string: "https://api.anthropic.com/v1/models?limit=1000")!
     private static let apiVersion = "2023-06-01"
+    /// Room for the model's thinking as well as the recipe. Current models
+    /// think by default, and max_tokens caps both together.
+    private static let maxTokens = 16000
+    /// Thinking and fetching a page can take longer than URLSession's 60 seconds.
+    private static let requestTimeout: TimeInterval = 300
 
     /// Send a URL to Claude with web_fetch tool and get a recipe markdown string.
     func extractRecipe(
         from url: String,
         apiKey: String,
         model: ClaudeModel,
+        modelID: String,
         tagPrompt: String = ""
     ) async throws(APIError) -> String {
         let prompt = Self.buildPrompt(url: url, tagPrompt: tagPrompt)
         let body: [String: Any] = [
-            "model": model.rawValue,
-            "max_tokens": 8192,
+            "model": modelID,
+            "max_tokens": Self.maxTokens,
             "messages": [["role": "user", "content": prompt]],
             "tools": [
                 [
-                    "type": "web_fetch_20250910",
+                    "type": model.webFetchToolType,
                     "name": "web_fetch",
                     "max_uses": 1,
                     "max_content_tokens": 50000
@@ -105,7 +150,7 @@ class AnthropicAPIService {
     func extractRecipeFromImages(
         images: [(data: Data, mediaType: String)],
         apiKey: String,
-        model: ClaudeModel,
+        modelID: String,
         tagPrompt: String = ""
     ) async throws(APIError) -> String {
         let prompt = Self.buildPhotoPrompt(imageCount: images.count, tagPrompt: tagPrompt)
@@ -126,8 +171,8 @@ class AnthropicAPIService {
         ])
 
         let body: [String: Any] = [
-            "model": model.rawValue,
-            "max_tokens": 8192,
+            "model": modelID,
+            "max_tokens": Self.maxTokens,
             "messages": [
                 ["role": "user", "content": contentBlocks] as [String: Any]
             ]
@@ -139,13 +184,27 @@ class AnthropicAPIService {
     /// Verify the API key with a minimal request.
     func verifyAPIKey(_ apiKey: String) async throws(APIError) -> Bool {
         let body: [String: Any] = [
-            "model": ClaudeModel.haiku.rawValue,
+            "model": ClaudeModel.haiku.fallbackID,
             "max_tokens": 1,
+            // One token leaves no room to think.
+            "thinking": ["type": "disabled"],
             "messages": [["role": "user", "content": "Hi"]]
         ]
 
         _ = try await sendRequest(apiKey: apiKey, body: body)
         return true
+    }
+
+    /// The IDs of the models the key can use, newest first. Listing models is free.
+    func listModelIDs(apiKey: String) async throws(APIError) -> [String] {
+        var request = URLRequest(url: Self.modelsURL)
+        request.httpMethod = "GET"
+        let data = try await send(request, apiKey: apiKey)
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let models = json["data"] as? [[String: Any]] else {
+            throw .decodingError
+        }
+        return models.compactMap { $0["id"] as? String }
     }
 
     /// Strip markdown image syntax `![...](...)` from text.
@@ -230,8 +289,14 @@ class AnthropicAPIService {
     private func extractRecipeFromResponse(apiKey: String, body: [String: Any]) async throws(APIError) -> String {
         let data = try await sendRequest(apiKey: apiKey, body: body)
 
-        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let content = json["content"] as? [[String: Any]] else {
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw .decodingError
+        }
+        // A safety classifier or the model declined: HTTP 200 with no usable content.
+        if json["stop_reason"] as? String == "refusal" {
+            throw .refused
+        }
+        guard let content = json["content"] as? [[String: Any]] else {
             throw .decodingError
         }
 
@@ -252,10 +317,17 @@ class AnthropicAPIService {
     private func sendRequest(apiKey: String, body: [String: Any]) async throws(APIError) -> Data {
         var request = URLRequest(url: Self.apiURL)
         request.httpMethod = "POST"
-        request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
-        request.setValue(Self.apiVersion, forHTTPHeaderField: "anthropic-version")
         request.setValue("application/json", forHTTPHeaderField: "content-type")
         request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        request.timeoutInterval = Self.requestTimeout
+        return try await send(request, apiKey: apiKey)
+    }
+
+    /// Sends a request with the API headers and maps error responses.
+    private func send(_ request: URLRequest, apiKey: String) async throws(APIError) -> Data {
+        var request = request
+        request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
+        request.setValue(Self.apiVersion, forHTTPHeaderField: "anthropic-version")
 
         let data: Data
         let response: URLResponse

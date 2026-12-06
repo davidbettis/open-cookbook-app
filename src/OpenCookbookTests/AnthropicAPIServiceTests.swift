@@ -13,18 +13,44 @@ import Testing
 @Suite("AnthropicAPIService Tests")
 struct AnthropicAPIServiceTests {
 
-    @Test("ClaudeModel has correct display names")
-    func modelDisplayNames() {
-        #expect(AnthropicAPIService.ClaudeModel.haiku.displayName == "Haiku 4.5 (fastest)")
-        #expect(AnthropicAPIService.ClaudeModel.sonnet.displayName == "Sonnet 4.6 (balanced)")
-        #expect(AnthropicAPIService.ClaudeModel.opus.displayName == "Opus 4.6 (most capable)")
+    @Test("ClaudeModel offers Haiku, Sonnet and Opus")
+    func modelFamilies() {
+        #expect(AnthropicAPIService.ClaudeModel.allCases == [.haiku, .sonnet, .opus])
+        #expect(AnthropicAPIService.ClaudeModel.haiku.displayName == "Haiku (fastest)")
+        #expect(AnthropicAPIService.ClaudeModel.sonnet.displayName == "Sonnet (balanced)")
+        #expect(AnthropicAPIService.ClaudeModel.opus.displayName == "Opus (most capable)")
+        #expect(AnthropicAPIService.ClaudeModel.defaultModel == .sonnet)
     }
 
-    @Test("ClaudeModel has correct raw model IDs")
-    func modelRawValues() {
-        #expect(AnthropicAPIService.ClaudeModel.haiku.rawValue == "claude-haiku-4-5-20251001")
-        #expect(AnthropicAPIService.ClaudeModel.sonnet.rawValue == "claude-sonnet-4-6")
-        #expect(AnthropicAPIService.ClaudeModel.opus.rawValue == "claude-opus-4-6")
+    @Test("ClaudeModel falls back to the newest versions this build knows")
+    func modelFallbackIDs() {
+        #expect(AnthropicAPIService.ClaudeModel.haiku.fallbackID == "claude-haiku-5-5")
+        #expect(AnthropicAPIService.ClaudeModel.sonnet.fallbackID == "claude-sonnet-5-5")
+        #expect(AnthropicAPIService.ClaudeModel.opus.fallbackID == "claude-opus-5-5")
+        for model in AnthropicAPIService.ClaudeModel.allCases {
+            #expect(model.fallbackID.hasPrefix(model.idPrefix))
+        }
+    }
+
+    @Test("Sonnet and Opus fetch with dynamic filtering; Haiku uses the basic tool")
+    func webFetchToolTypes() {
+        #expect(AnthropicAPIService.ClaudeModel.haiku.webFetchToolType == "web_fetch_20250910")
+        #expect(AnthropicAPIService.ClaudeModel.sonnet.webFetchToolType == "web_fetch_20260209")
+        #expect(AnthropicAPIService.ClaudeModel.opus.webFetchToolType == "web_fetch_20260209")
+    }
+
+    @Test("Stored settings from earlier builds map to a family", arguments: [
+        ("haiku", AnthropicAPIService.ClaudeModel.haiku),
+        ("sonnet", .sonnet),
+        ("opus", .opus),
+        ("claude-haiku-4-5-20251001", .haiku),
+        ("claude-sonnet-4-6", .sonnet),
+        ("claude-opus-4-6", .opus),
+        ("", .sonnet),
+        ("something-else", .sonnet)
+    ])
+    func storedValueMapping(stored: String, expected: AnthropicAPIService.ClaudeModel) {
+        #expect(AnthropicAPIService.ClaudeModel(storedValue: stored) == expected)
     }
 
     @Test("Image syntax stripped from response")
