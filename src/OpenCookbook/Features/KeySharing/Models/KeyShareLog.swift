@@ -39,6 +39,7 @@ struct KeyShareLogEntry: Codable, Identifiable, Equatable, Sendable {
 @MainActor
 struct KeyShareLog {
     static let defaultsKey = "keyShareLog"
+    static let lastCleanupKey = "keyShareLastCleanup"
 
     let defaults: any DataDefaults
 
@@ -72,6 +73,16 @@ struct KeyShareLog {
         return entries()
             .first { $0.fingerprint == fingerprint && Self.normalize($0.recipient) != normalized }?
             .displayName
+    }
+
+    /// When the app last tried a launch cleanup, successful or not.
+    var lastCleanup: Date? {
+        get {
+            defaults.data(forKey: Self.lastCleanupKey).flatMap { try? JSONDecoder().decode(Date.self, from: $0) }
+        }
+        nonmutating set {
+            defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.lastCleanupKey)
+        }
     }
 
     private func save(_ entries: [KeyShareLogEntry]) {

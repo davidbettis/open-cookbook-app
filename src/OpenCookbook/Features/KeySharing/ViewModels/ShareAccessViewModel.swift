@@ -36,11 +36,21 @@ final class ShareAccessViewModel {
         entries = log.entries()
     }
 
-    /// Cleans up only if this device has an invitation still waiting, so most
-    /// launches make no iCloud request. Run when the app starts or comes back.
-    func refreshIfWaiting() async {
+    /// How often to check iCloud when nothing is waiting, to catch invitations
+    /// this device doesn't know about (sent before a reinstall, or from a device
+    /// that's gone) and delete them once they've expired.
+    static let cleanupInterval: TimeInterval = 7 * 24 * 60 * 60
+
+    /// Run when the app starts or comes back. Checks iCloud if an invitation is
+    /// waiting, or if a week has passed since the last try. Never blocks the app,
+    /// and failures are silent: the attempt is recorded either way, so a person
+    /// without iCloud isn't checked on every launch.
+    func cleanUpIfDue() async {
         reload()
-        guard entries.contains(where: { $0.status == .waiting }) else { return }
+        let isWaiting = entries.contains { $0.status == .waiting }
+        let isDue = log.lastCleanup.map { now().timeIntervalSince($0) >= Self.cleanupInterval } ?? true
+        guard isWaiting || isDue else { return }
+        log.lastCleanup = now()
         await refresh()
     }
 

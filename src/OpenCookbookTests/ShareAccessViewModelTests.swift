@@ -39,8 +39,9 @@ struct ShareAccessViewModelTests {
         )
     }
 
-    func make(_ entries: [KeyShareLogEntry], outgoing: [OutgoingShare]) -> (ShareAccessViewModel, FakeKeySharing, KeyShareLog) {
+    func make(_ entries: [KeyShareLogEntry], outgoing: [OutgoingShare], lastCleanup: Date? = now) -> (ShareAccessViewModel, FakeKeySharing, KeyShareLog) {
         let log = KeyShareLog(defaults: InMemoryDefaults())
+        log.lastCleanup = lastCleanup
         entries.reversed().forEach(log.add)
         let sharing = FakeKeySharing()
         sharing.outgoing = outgoing
@@ -93,16 +94,41 @@ struct ShareAccessViewModelTests {
         #expect(vm.entries.count == 1)
     }
 
-    @Test("At launch, nothing is checked in iCloud unless an invitation is waiting")
-    func refreshIfWaiting() async {
-        let (idle, idleSharing, _) = make([Self.entry(1, status: .received)], outgoing: [Self.outgoing(1, status: .accepted)])
-        await idle.refreshIfWaiting()
+    @Test("At launch, nothing is checked in iCloud unless an invitation is waiting or a week has passed")
+    func cleanUpIfDue() async {
+        let (idle, idleSharing, _) = make([Self.entry(1, status: .received)], outgoing: [Self.outgoing(1, status: .accepted)],
+                                         lastCleanup: Self.now.addingTimeInterval(-6 * Self.day))
+        await idle.cleanUpIfDue()
         #expect(idleSharing.listCount == 0)
 
         let (busy, busySharing, _) = make([Self.entry(1)], outgoing: [Self.outgoing(1, status: .accepted)])
-        await busy.refreshIfWaiting()
+        await busy.cleanUpIfDue()
         #expect(busySharing.listCount == 1)
         #expect(busy.entries.first?.status == .received)
+    }
+
+    @Test("After a reinstall, the weekly check deletes expired invitations this device never knew about")
+    func weeklyCheck() async {
+        for lastCleanup in [nil, Self.now.addingTimeInterval(-7 * Self.day)] {
+            let (vm, sharing, log) = make([], outgoing: [
+                Self.outgoing(1, status: .pending, expiresIn: -Self.day),
+                Self.outgoing(2, status: .pending)
+            ], lastCleanup: lastCleanup)
+            await vm.cleanUpIfDue()
+            #expect(sharing.listCount == 1)
+            #expect(sharing.deleted == ["record-1"])
+            #expect(log.lastCleanup == Self.now)
+        }
+    }
+
+    @Test("A failed check is silent and still counts, so it isn't retried every launch")
+    func failedCheck() async {
+        let (vm, sharing, log) = make([], outgoing: [], lastCleanup: nil)
+        sharing.listError = .noAccount
+        await vm.cleanUpIfDue()
+        #expect(sharing.listCount == 1)
+        #expect(vm.errorMessage == nil)
+        #expect(log.lastCleanup == Self.now)
     }
 
     @Test("Another device's invitation is left alone until it expires")

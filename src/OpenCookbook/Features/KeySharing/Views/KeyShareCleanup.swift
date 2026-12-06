@@ -16,7 +16,8 @@ private struct KeyShareCleanup: ViewModifier {
     func body(content: Content) -> some View {
         content.onChange(of: scenePhase, initial: true) { _, phase in
             guard phase == .active else { return }
-            Task { await viewModel.refreshIfWaiting() }
+            // Runs in the background; nothing waits on it and errors are ignored.
+            Task { await viewModel.cleanUpIfDue() }
         }
     }
 }

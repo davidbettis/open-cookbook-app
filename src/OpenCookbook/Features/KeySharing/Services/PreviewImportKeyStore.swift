@@ -73,6 +73,7 @@ final class FakeKeySharing: KeySharing {
     var receiveError: KeyShareError = .unavailable
     var createError: KeyShareError?
     var deleteError: KeyShareError?
+    var listError: KeyShareError?
     var outgoing: [OutgoingShare] = []
     /// What opening a link returns. Nil makes it fail with `openError`.
     var linkedShare: IncomingShare? = IncomingShare(ownerName: "David Bettis")
@@ -106,6 +107,7 @@ final class FakeKeySharing: KeySharing {
 
     func outgoingShares() async throws(KeyShareError) -> [OutgoingShare] {
         listCount += 1
+        if let listError { throw listError }
         return outgoing
     }
 
