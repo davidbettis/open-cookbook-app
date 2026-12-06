@@ -77,15 +77,40 @@ struct FolderManagerTests {
         manager.clearSavedFolder()
     }
 
-    @Test func createDefaultiCloudFolderThrowsWhenICloudUnavailable() async throws {
+    @MainActor
+    @Test func createDefaultiCloudFolderUsesContainerOrSaysUnavailable() async throws {
         UserDefaults.standard.removeObject(forKey: "selectedFolderBookmark")
         let manager = FolderManager()
 
-        // In the test/simulator environment, iCloud is typically unavailable
-        if !manager.checkiCloudAvailability() {
-            #expect(throws: FolderError.iCloudUnavailable) {
-                try manager.createDefaultiCloudFolder()
-            }
+        // Where iCloud Drive is on, this sets up the real folder instead.
+        do {
+            let url = try await manager.createDefaultiCloudFolder()
+            #expect(FolderManager.appContainerDisplayName(forPath: url.path) == "iCloud Drive › Open Cookbook › Recipes")
+            manager.clearSavedFolder()
+        } catch {
+            #expect(error as? FolderError == .iCloudUnavailable)
         }
+    }
+
+    // MARK: - App iCloud folder name
+
+    private static let containerDocuments =
+        "/private/var/mobile/Library/Mobile Documents/iCloud~com~opencookbook~OpenCookbook/Documents"
+
+    @Test func appContainerShowsAsOpenCookbook() {
+        #expect(FolderManager.appContainerDisplayName(forPath: Self.containerDocuments) == "iCloud Drive › Open Cookbook")
+    }
+
+    @Test func appContainerSubfolderKeepsItsPath() {
+        #expect(FolderManager.appContainerDisplayName(forPath: Self.containerDocuments + "/Desserts")
+            == "iCloud Drive › Open Cookbook › Desserts")
+    }
+
+    @Test func otherFoldersAreNotTheAppContainer() {
+        #expect(FolderManager.appContainerDisplayName(
+            forPath: "/private/var/mobile/Library/Mobile Documents/com~apple~CloudDocs/Recipes") == nil)
+        #expect(FolderManager.appContainerDisplayName(
+            forPath: "/private/var/mobile/Library/Mobile Documents/iCloud~com~other~App/Documents") == nil)
+        #expect(FolderManager.appContainerDisplayName(forPath: "/var/mobile/Containers/Data/Documents/Recipes") == nil)
     }
 }

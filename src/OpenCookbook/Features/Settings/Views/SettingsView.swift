@@ -22,6 +22,8 @@ struct SettingsView: View {
     @State private var sampleLoadError: Error?
     @State private var samplesLoadedCount = 0
     @State private var showSamplesSuccess = false
+    @State private var iCloudFolderError: String?
+    @State private var showiCloudOff = false
 
     private var appVersion: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown"
@@ -130,7 +132,12 @@ struct SettingsView: View {
                 isPresented: $showChangeConfirmation,
                 titleVisibility: .visible
             ) {
-                Button("Change Folder", role: .destructive) {
+                if showsiCloudFolderOption {
+                    Button("Use Open Cookbook in iCloud Drive") {
+                        Task { await useiCloudFolder() }
+                    }
+                }
+                Button(showsiCloudFolderOption ? "Choose a Folder…" : "Change Folder") {
                     showFolderPicker = true
                 }
                 Button("Cancel", role: .cancel) {}
@@ -150,6 +157,24 @@ struct SettingsView: View {
                     }
                 )
             }
+            .alert("Turn On iCloud Drive", isPresented: $showiCloudOff) {
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(OnboardingView.iCloudOffMessage)
+            }
+            .alert(
+                "Couldn't Use iCloud Drive",
+                isPresented: Binding(get: { iCloudFolderError != nil }, set: { if !$0 { iCloudFolderError = nil } })
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(iCloudFolderError ?? "")
+            }
             .settingsRouteDestinations(keyStore: keyStore)
             .alert("Error Loading Samples", isPresented: $showSampleLoadError) {
                 Button("OK", role: .cancel) {}
@@ -163,6 +188,23 @@ struct SettingsView: View {
             } message: {
                 Text("\(samplesLoadedCount) sample recipes were added to your folder.")
             }
+        }
+    }
+
+    /// Offer the Open Cookbook iCloud folder unless its Recipes folder is already the folder.
+    /// When iCloud is off, choosing it explains how to turn it on.
+    private var showsiCloudFolderOption: Bool {
+        let path = folderManager.selectedFolderURL?.path ?? ""
+        return FolderManager.appContainerDisplayName(forPath: path) != "iCloud Drive › Open Cookbook › Recipes"
+    }
+
+    private func useiCloudFolder() async {
+        do {
+            try await folderManager.createDefaultiCloudFolder()
+        } catch FolderError.iCloudUnavailable {
+            showiCloudOff = true
+        } catch {
+            iCloudFolderError = (error as? FolderError)?.errorDescription ?? error.localizedDescription
         }
     }
 

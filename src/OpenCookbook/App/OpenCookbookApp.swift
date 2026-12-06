@@ -27,7 +27,7 @@ struct OpenCookbookApp: App {
                     MainTabView()
                         .environment(folderManager)
                 } else {
-                    OnboardingView(folderManager: folderManager) { }
+                    OnboardingView(folderManager: folderManager)
                 }
             }
             // Inside .environment so the host can read the coordinator. An invitation

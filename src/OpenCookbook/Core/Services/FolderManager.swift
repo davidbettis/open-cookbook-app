@@ -23,11 +23,11 @@ enum FolderError: LocalizedError {
         case .permissionDenied:
             return "Permission denied to access the folder. Please check your iCloud Drive settings."
         case .iCloudUnavailable:
-            return "iCloud Drive is not available. Please enable iCloud in Settings."
+            return "iCloud Drive is off. In the Settings app, sign in to iCloud and turn on iCloud Drive, then try again."
         case .invalidBookmark:
             return "The saved folder reference is invalid. Please select a folder again."
         case .folderCreationFailed:
-            return "Could not create folder. Please check available storage and try again."
+            return "Couldn't create the folder. Free up some space, then try again."
         }
     }
 }
@@ -65,6 +65,10 @@ final class FolderManager {
             } else if path.hasSuffix("com~apple~CloudDocs") {
                 return "iCloud Drive"
             }
+        }
+
+        if let name = Self.appContainerDisplayName(forPath: path) {
+            return name
         }
 
         // Check for other Mobile Documents paths (third-party app containers)
@@ -264,7 +268,7 @@ final class FolderManager {
         guard let documentsURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
             throw FolderError.folderCreationFailed
         }
-        let folderURL = documentsURL.appendingPathComponent("Recipes")
+        let folderURL = documentsURL.appendingPathComponent("Recipes", isDirectory: true)
         do {
             try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
         } catch {
@@ -274,34 +278,44 @@ final class FolderManager {
         return folderURL
     }
 
-    /// Creates a default iCloud folder at iCloud Drive/Documents/OpenCookbook and persists the selection
-    /// - Returns: The URL of the created folder
-    /// - Throws: `FolderError.iCloudUnavailable` if iCloud is not available,
-    ///           `FolderError.folderCreationFailed` if directory creation fails
-    func createDefaultiCloudFolder() throws -> URL {
-        guard checkiCloudAvailability() else {
+    /// The app's iCloud container. Its Documents folder shows in iCloud Drive as
+    /// "Open Cookbook", named by NSUbiquitousContainers in Info.plist.
+    static let iCloudContainerID = "iCloud.com.opencookbook.OpenCookbook"
+
+    /// Selects the Recipes folder in the app's own iCloud Drive folder, creating it if
+    /// needed. It shows in Files as iCloud Drive › Open Cookbook › Recipes.
+    /// - Throws: `FolderError.iCloudUnavailable` if iCloud is off or the container can't be reached,
+    ///           `FolderError.folderCreationFailed` if the folder can't be created
+    @MainActor @discardableResult
+    func createDefaultiCloudFolder() async throws -> URL {
+        // Asking for the container is the real test of whether iCloud Drive is on:
+        // `ubiquityIdentityToken` can be nil while signed in, notably on a simulator.
+        // Apple asks that this be called off the main thread: the first call can
+        // take a while as it sets up the container.
+        let containerID = Self.iCloudContainerID
+        let containerURL = await Task.detached {
+            FileManager.default.url(forUbiquityContainerIdentifier: containerID)
+        }.value
+        guard let folderURL = containerURL?
+            .appendingPathComponent("Documents", isDirectory: true)
+            .appendingPathComponent("Recipes", isDirectory: true) else {
             throw FolderError.iCloudUnavailable
         }
-        guard let containerURL = FileManager.default.url(forUbiquityContainerIdentifier: nil)?.appendingPathComponent("Documents/Recipes") else {
-            throw FolderError.folderCreationFailed
-        }
         do {
-            try FileManager.default.createDirectory(at: containerURL, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
         } catch {
             throw FolderError.folderCreationFailed
         }
-        try saveFolder(containerURL)
-        return containerURL
+        try saveFolder(folderURL)
+        return folderURL
     }
 
-    /// Checks if iCloud Drive is available
-    /// - Returns: True if iCloud is available and user is signed in
-    func checkiCloudAvailability() -> Bool {
-        #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("--force-icloud-available") {
-            return true
-        }
-        #endif
-        return FileManager.default.ubiquityIdentityToken != nil
+    /// The display name for a folder inside the app's iCloud container:
+    /// "iCloud Drive › Open Cookbook", plus any subfolders. Nil for other paths.
+    static func appContainerDisplayName(forPath path: String) -> String? {
+        let containerDocuments = "Mobile Documents/" + iCloudContainerID.replacingOccurrences(of: ".", with: "~") + "/Documents"
+        guard let range = path.range(of: containerDocuments) else { return nil }
+        let rest = path[range.upperBound...].split(separator: "/")
+        return (["iCloud Drive", "Open Cookbook"] + rest.map(String.init)).joined(separator: " › ")
     }
 }
