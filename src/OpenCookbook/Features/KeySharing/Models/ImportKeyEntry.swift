@@ -7,8 +7,8 @@
 
 import Foundation
 
-/// One key in the list. The key itself lives in the Keychain; this holds only
-/// what's safe to keep in UserDefaults.
+/// One key in the list: what's safe to show without reading the key itself.
+/// Stored alongside the key in its iCloud Keychain item.
 struct ImportKeyEntry: Codable, Identifiable, Equatable, Sendable {
     enum Source: Codable, Equatable, Sendable {
         /// Entered by the person.
@@ -56,8 +56,8 @@ extension ImportKeyEntry {
     }
 }
 
-/// Everything ImportKeyStore keeps in UserDefaults, stored as one value so the
-/// list and the selection can't get out of step.
+/// The list as builds before iCloud Keychain kept it in UserDefaults. Read only
+/// to move those keys into the vault.
 struct ImportKeyList: Codable, Equatable, Sendable {
     var entries: [ImportKeyEntry] = []
     var selectedID: UUID?

@@ -28,6 +28,18 @@ struct ShareAccessSection: View {
                             Button("Remove") { viewModel.remove(entry) }.tint(.gray)
                         }
                     }
+                    // Right-click on Mac, long-press on iPhone and iPad.
+                    .contextMenu {
+                        if entry.status == .waiting {
+                            Button("Cancel Invitation", systemImage: "xmark.circle", role: .destructive) {
+                                entryToCancel = entry
+                            }
+                        } else {
+                            Button("Remove", systemImage: "trash", role: .destructive) {
+                                viewModel.remove(entry)
+                            }
+                        }
+                    }
                     .confirmationDialog(
                         "Cancel the invitation to \(entry.displayName)?",
                         isPresented: Binding(

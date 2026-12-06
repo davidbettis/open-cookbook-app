@@ -15,6 +15,25 @@ enum SettingsRoute: Hashable {
     case openInvitation
 }
 
+extension View {
+    /// Pushes the Claude Keys screens. Used by Settings and by the Import sheet's
+    /// link to Claude Keys, which has its own navigation stack.
+    func settingsRouteDestinations(keyStore: any ImportKeyStoring) -> some View {
+        navigationDestination(for: SettingsRoute.self) { route in
+            switch route {
+            case .claudeKeys:
+                ClaudeKeysView(keyStore: keyStore)
+            case .addOwnKey:
+                AddOwnKeyView()
+            case .shareImportKey:
+                ShareImportKeyView()
+            case .openInvitation:
+                OpenInvitationView()
+            }
+        }
+    }
+}
+
 /// Lists the person's keys, marks the one imports use, and offers ways to add more.
 struct ImportKeysSection: View {
     @Environment(SharedKeyCoordinator.self) private var coordinator
@@ -151,13 +170,14 @@ enum ImportKeysText {
     }
 
     static func removeMessage(for entry: ImportKeyEntry, entries: [ImportKeyEntry], selectedID: UUID?) -> String {
+        let allDevices = "It's removed from all your devices."
         guard entry.id == selectedID else {
-            return "You can add it again later."
+            return "\(allDevices) You can add it again later."
         }
         let otherOwnKey = entries.contains { $0.id != entry.id && $0.source == .own }
         return otherOwnKey
-            ? "Imports will switch to your newest own key."
-            : "You won't be able to import recipes until you choose another key."
+            ? "\(allDevices) Imports will switch to your newest own key."
+            : "\(allDevices) You won't be able to import recipes until you choose another key."
     }
 }
 

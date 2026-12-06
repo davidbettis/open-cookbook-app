@@ -150,18 +150,7 @@ struct SettingsView: View {
                     }
                 )
             }
-            .navigationDestination(for: SettingsRoute.self) { route in
-                switch route {
-                case .claudeKeys:
-                    ClaudeKeysView(keyStore: keyStore)
-                case .addOwnKey:
-                    AddOwnKeyView()
-                case .shareImportKey:
-                    ShareImportKeyView()
-                case .openInvitation:
-                    OpenInvitationView()
-                }
-            }
+            .settingsRouteDestinations(keyStore: keyStore)
             .alert("Error Loading Samples", isPresented: $showSampleLoadError) {
                 Button("OK", role: .cancel) {}
             } message: {

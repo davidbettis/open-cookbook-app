@@ -8,8 +8,9 @@
 #if DEBUG
 import CloudKit
 import Foundation
+import Security
 
-/// Keeps secrets in memory, for previews and tests.
+/// Keeps device-only secrets from earlier builds in memory, for previews and tests.
 @MainActor
 final class InMemorySecretStorage: SecretStorage {
     var items: [String: String] = [:]
@@ -37,11 +38,73 @@ final class InMemorySecretStorage: SecretStorage {
     }
 }
 
+/// Keeps the key vault in memory, for previews and tests.
+@MainActor
+final class InMemoryKeyVault: KeyVault {
+    var secrets: [UUID: String] = [:]
+    var details: [UUID: Data] = [:]
+    var selected: UUID?
+    /// When set, reading a secret throws this error.
+    var readError: KeychainService.KeychainError?
+    /// When set, listing the keys throws this error.
+    var listError: KeychainService.KeychainError?
+    /// When set, every write throws this error.
+    var writeError: KeychainService.KeychainError?
+    /// When set, deleting a key throws this error.
+    var deleteError: KeychainService.KeychainError?
+    private(set) var writeCount = 0
+
+    func items() throws(KeychainService.KeychainError) -> [VaultItem] {
+        if let listError { throw listError }
+        return details.map { VaultItem(id: $0.key, details: $0.value) }
+    }
+
+    func secret(for id: UUID) throws(KeychainService.KeychainError) -> String? {
+        if let readError { throw readError }
+        return secrets[id]
+    }
+
+    func add(id: UUID, secret: String, details: Data) throws(KeychainService.KeychainError) {
+        try recordWrite()
+        secrets[id] = secret
+        self.details[id] = details
+    }
+
+    func updateDetails(id: UUID, details: Data) throws(KeychainService.KeychainError) {
+        try recordWrite()
+        guard self.details[id] != nil else { throw .saveFailed(errSecItemNotFound) }
+        self.details[id] = details
+    }
+
+    func delete(id: UUID) throws(KeychainService.KeychainError) {
+        if let deleteError { throw deleteError }
+        try recordWrite()
+        secrets[id] = nil
+        details[id] = nil
+    }
+
+    func selectedID() throws(KeychainService.KeychainError) -> UUID? {
+        if let listError { throw listError }
+        return selected
+    }
+
+    func setSelectedID(_ id: UUID?) throws(KeychainService.KeychainError) {
+        try recordWrite()
+        selected = id
+    }
+
+    private func recordWrite() throws(KeychainService.KeychainError) {
+        if let writeError { throw writeError }
+        writeCount += 1
+    }
+}
+
 /// Keeps defaults in memory, for previews and tests.
 final class InMemoryDefaults: DataDefaults, @unchecked Sendable {
     var values: [String: Any] = [:]
 
     func data(forKey defaultName: String) -> Data? { values[defaultName] as? Data }
+    func bool(forKey defaultName: String) -> Bool { values[defaultName] as? Bool ?? false }
     func set(_ value: Any?, forKey defaultName: String) { values[defaultName] = value }
     func removeObject(forKey defaultName: String) { values[defaultName] = nil }
 }
@@ -50,10 +113,11 @@ extension ImportKeyStore {
     /// A store kept entirely in memory. The keys are added in order and the last one is selected.
     static func inMemory(
         _ keys: [(key: String, source: ImportKeyEntry.Source)] = [],
-        secrets: InMemorySecretStorage = InMemorySecretStorage(),
+        vault: InMemoryKeyVault = InMemoryKeyVault(),
+        localSecrets: InMemorySecretStorage = InMemorySecretStorage(),
         defaults: InMemoryDefaults = InMemoryDefaults()
     ) -> ImportKeyStore {
-        let store = ImportKeyStore(secrets: secrets, defaults: defaults)
+        let store = ImportKeyStore(vault: vault, localSecrets: localSecrets, defaults: defaults)
         for (key, source) in keys {
             // In-memory writes only fail when a test sets writeError, which it does afterwards.
             _ = try? store.add(key, source: source)

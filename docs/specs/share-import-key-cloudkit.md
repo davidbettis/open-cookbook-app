@@ -96,7 +96,7 @@ The key has to reach one person without anyone else who sees the message, link o
 
 ### Feature D: Owner sees and cleans up invitations
 - [x] AC-D.1: **Shared by You** lists a row per invitation in this device's log: the recipient (their Apple Account name once accepted, otherwise what the owner typed), the masked key, and "Waiting", "Received" or "Expired" with the date sent.
-- [x] AC-D.2: Swiping a *Waiting* row offers **Cancel**, which asks "Cancel the invitation to {name}?" ("The link will stop working.") and deletes the record and share. *Received* and *Expired* rows offer **Remove**, which only drops the row. The footer reads "To turn off someone's access, disable their key in the Claude Console." once any key has been received, and otherwise: "Share a Claude key with friends or family. They can quickly import recipes using websites or photos. Spare them the complexity of getting a Claude account and key. You are financially responsible for keys from your account."
+- [x] AC-D.2: Swiping a *Waiting* row, or its context menu (right-click on Mac), offers **Cancel** (**Cancel Invitation** in the menu), which asks "Cancel the invitation to {name}?" ("The link will stop working.") and deletes the record and share. *Received* and *Expired* rows offer **Remove** the same two ways, which only drops the row. The footer reads "To turn off someone's access, disable their key in the Claude Console." once any key has been received, and otherwise: "Share a Claude key with friends or family. They can quickly import recipes using websites or photos. Spare them the complexity of getting a Claude account and key. You are financially responsible for keys from your account."
 - [x] AC-D.3: Refreshing lists the `KeyShares` zone (`recordZoneChanges`). For each invitation:
   - An accepted participant marks the row *Received* with their name, and the record and share are deleted, ending the link.
   - Past `expiresAt` (7 days), the record and share are deleted and a *Waiting* row becomes *Expired*.
@@ -107,8 +107,16 @@ The key has to reach one person without anyone else who sees the message, link o
 - [x] AC-D.4: The same cleanup runs in the background when the app starts or comes to the front, but only if this device has a *Waiting* invitation or a week has passed since the last try (`keyShareLastCleanup`). The weekly check catches invitations this device doesn't know about, such as ones sent before the app was reinstalled. It never blocks the app and fails silently; the attempt is recorded either way, so someone without iCloud isn't checked on every launch.
 - [x] AC-D.5: The log is a non-secret JSON list in `UserDefaults` (`keyShareLog`): id, record and share names, the recipient as typed, their Apple Account name, masked key, fingerprint, created and expiry dates, and status. It never holds the key, and it's per device.
 
+### Feature E: Keys on all the recipient's devices
+An invitation is for an Apple Account, but it's deleted once accepted, so it can only be opened on one device. The key list therefore syncs instead.
+- [x] AC-E.1: Each key is one iCloud Keychain item (`kSecAttrSynchronizable`, service `com.opencookbook.import-keys`, account = entry id), holding the key and its `ImportKeyEntry` details (`kSecAttrGeneric`, JSON) together, so they always arrive on another device at the same time. Which key imports use is a separate synced item (service `com.opencookbook.import-key-selection`).
+- [x] AC-E.2: A key added on one device, typed in or from an invitation, is listed and selected on the person's other devices. Removing a key removes it everywhere, and the remove confirmation says "It's removed from all your devices."
+- [x] AC-E.3: If the same key was added on two devices before they synced, the list keeps the older copy and deletes the other, moving the selection to it if needed.
+- [x] AC-E.4: Once per device, keys that earlier builds kept on that device only (the `importKeys` list and its `import-key.<id>` Keychain items, or the single `anthropic-api-key` item) move into iCloud Keychain with their ids, sources and dates. Keys already there aren't copied twice, and a selection made on another device is kept. If anything can't be read or copied, the local keys stay and the move is retried on the next read. Afterwards the local copies are deleted and `importKeysMovedToVault` is set.
+- [x] AC-E.5: With iCloud Keychain off, the items stay in this device's Keychain and everything else works the same.
+
 ### Carried over unchanged
-AC-5.4a (model choice), Feature 6 (sharer-aware import errors, with the owner name taken from iCloud), and all of Feature 7.
+AC-5.4a (model choice), Feature 6 (sharer-aware import errors, with the owner name taken from iCloud), and Feature 7, except that its list now lives in iCloud Keychain (Feature E).
 
 ## Technical Design
 
@@ -205,6 +213,7 @@ SwiftUI has no modifier for accepting CloudKit shares, so `AppDelegate` (through
 - **Interception:** a forwarded or screenshotted link doesn't work for anyone else. The share has no public permission and one participant, and Apple's servers check the opener's Apple Account. An account that doesn't own an invited phone number is asked to verify it and can't get in (Phase 0).
 - **Who the "target" is:** whoever controls that email address or phone number with Apple. A mistyped but real address reaches someone else; the owner sees the accepting account's name in **Shared by You**.
 - **At rest:** the key is in `encryptedValues`, encrypted with keys in iCloud Keychain. Apple can't read it. Records only live in the owner's own iCloud, and only Open Cookbook can read the container.
+- **Synced keys:** received and typed keys are in iCloud Keychain, which is end-to-end encrypted. The owner's app still never stores a key it shares (AC-B.6).
 - **What deleting does and doesn't do:** deleting the record ends the link. It doesn't revoke a key the recipient already saved; the Claude Console does that, and the footer says so.
 - **Expiry:** apps enforce it, not a server. The recipient's app refuses expired invitations, and the owner's apps delete them.
 - **Malicious invitation:** the sheet shows the sender's iCloud name and the masked key before anything is accepted, and nothing is saved without **Add Key**.
@@ -219,13 +228,13 @@ SwiftUI has no modifier for accepting CloudKit shares, so `AppDelegate` (through
 | `CKFetchShareMetadataOperation` | Preview before accepting; pasted links | iOS 15+ |
 | `UIWindowSceneDelegate.windowScene(_:userDidAcceptCloudKitShareWith:)` | Receiving | iOS 15+ |
 | `ShareLink`, `PasteButton` | Sending the link; pasting it | iOS 16+ |
-| Existing: `ImportKeyStore`, `KeyVerifier`, `AnthropicAPIService` | | Unchanged |
+| Existing: `ImportKeyStore`, `KeyVerifier`, `AnthropicAPIService` | | `ImportKeyStore` now keeps keys in iCloud Keychain (Feature E) |
 
 There are no new packages, and the deployment target is unchanged. `PrivacyInfo.xcprivacy` needs no change, because CloudKit isn't a required-reason API.
 
 ## Testing Strategy
 
-Unit tests use Swift Testing with `FakeKeySharing`, `InMemorySecretStorage` and `InMemoryDefaults`.
+Unit tests use Swift Testing with `FakeKeySharing`, `InMemoryKeyVault`, `InMemorySecretStorage` and `InMemoryDefaults`.
 
 | File | Covers |
 |---|---|
@@ -235,6 +244,7 @@ Unit tests use Swift Testing with `FakeKeySharing`, `InMemorySecretStorage` and 
 | `ShareAccessViewModelTests` | Accepted, pending and expired invitations; invitations gone from iCloud; other devices' invitations; launch and weekly cleanup; silent failure; cancel and remove; the log's duplicate lookup |
 | `CloudKitKeySharingTests` | Decoding records (built in memory), refusing unsupported ones, `CKError` mapping, lookup info |
 | `SharedKeyCoordinatorTests`, `SharedKeyMessagesTests` | Coordinator state and hosts; message text |
+| `ImportKeyStoreTests` | The list and selection; keys reaching and leaving another device (a shared vault); duplicates from two devices; unreadable items; moving device-only keys from earlier builds, with retries; a round trip through the real synced Keychain |
 
 **Manual matrix.** CloudKit sharing needs real devices signed in to *different* Apple Accounts.
 
@@ -259,6 +269,10 @@ Unit tests use Swift Testing with `FakeKeySharing`, `InMemorySecretStorage` and 
 | Link arrives while the Import sheet is open → appears over it | To do |
 | Recipient not signed in to iCloud | To do |
 | TestFlight build against the Production schema | To do |
+| Recipient adds a shared key on iPhone → it appears, selected, on their iPad and Mac | To do |
+| Add a key on Mac → appears on iPhone (Mac sync works) | ✓ 2026-12-06 |
+| Remove a key on iPhone → gone from the Mac | ✓ 2026-12-06 |
+| Update from a build with device-only keys → keys kept, now on other devices | To do |
 
 ## Implementation Phases
 
@@ -267,6 +281,7 @@ Unit tests use Swift Testing with `FakeKeySharing`, `InMemorySecretStorage` and 
 2. ~~**CloudKit foundation.**~~ Done.
 3. ~~**Recipient.**~~ Done, plus **Open an Invitation…**.
 4. ~~**Owner.**~~ Done, plus the Claude Keys screen and launch cleanup.
+4a. ~~**Keys on every device.**~~ Done 2026-12-06 (Feature E).
 5. **Ship prep.**
    - ~~Deploy the schema to Production.~~ Done 2026-12-05.
    - ~~Update `PRIVACY.md`, `README.md`, `RELEASES.md` and the feature PRD.~~ Done 2026-12-05.
@@ -302,7 +317,7 @@ Unit tests use Swift Testing with `FakeKeySharing`, `InMemorySecretStorage` and 
 
 1. ~~**Can the masked key be shown before accepting?**~~ **Resolved 2026-12-02: yes** (see Phase 0 Results). `CKFetchShareMetadataOperation` with `shouldFetchRootRecord` may return the root record before the share is accepted. If it does, the sheet can show the masked key up front, and already-listed keys can be detected before **Add Key**. The design works either way.
 2. **Recipient without the app.** What does tapping the link show when Open Cookbook isn't installed? Apple usually offers the App Store, which needs the app to be published. Still to check.
-3. ~~**Mac (Designed for iPad).**~~ **Resolved 2026-12-05:** sending and receiving both work on Mac, so **Share a Key…** stays available there. A link opened from Messages reaches the app; a link opened in a browser (Gmail) goes to iCloud's sign-in page instead, so Mac recipients may need **Open an Invitation…** (AC-C.9). Original question: Do sharing and acceptance work there? If not, hide **Share…** on Mac, and have a Mac recipient open the link on their iPhone or iPad. iCloud Keychain doesn't sync the key list, which is stored per device, so that recipient would need a second invitation for the Mac.
+3. ~~**Mac (Designed for iPad).**~~ **Resolved 2026-12-05:** sending and receiving both work on Mac, so **Share a Key…** stays available there. A link opened from Messages reaches the app; a link opened in a browser (Gmail) goes to iCloud's sign-in page instead, so Mac recipients may need **Open an Invitation…** (AC-C.9). Original question: Do sharing and acceptance work there? If not, hide **Share…** on Mac, and have a Mac recipient open the link on their iPhone or iPad. (The key list syncs through iCloud Keychain since Feature E, so one invitation covers all the recipient's devices.)
 4. **Participant handles.** The invitation must go to an email address or phone number attached to the recipient's Apple Account. That can be their sign-in email (which needn't be @icloud.com), a verified phone number, or another address they've added. Sending through Messages to their iPhone number usually matches. An address that isn't attached, like an old work email, can't be accepted. How clear is the failure? **Partly resolved:** the owner's screen now says "Use the email or phone number they use with Apple." An unattached phone number gets Apple's verification screen (Phase 0); an unattached email address is still to check.
 5. ~~**Branch plan.**~~ **Decided 2026-12-01:** PR #15 ships only the key list and Add My Key (Phase 1). iCloud sharing is built on `feature/share-import-key-cloudkit`.
 6. **Our own invitation link (shelved 2026-12-05).** Sending `https://davidbettis.com/open-cookbook/invite#<iCloud link>` instead of the bare iCloud link would open the app from more places (a universal link, plus a page with an **Open in Open Cookbook** button using a custom scheme, and an App Store link). It needs `/.well-known/apple-app-site-association` at the domain root and the Associated Domains entitlement, and its behavior on Mac is untested. Shelved in favor of **Open an Invitation…** (AC-C.9); revisit before the App Store release.

@@ -8,6 +8,7 @@
 - See who you've shared with, whether they've added the key, and cancel invitations they haven't opened
 - Recipients see who is sharing and who pays before adding the key. On a Mac, an invitation link can also be pasted into Settings → Claude Keys → Add Key → Open an Invitation
 - Claude keys now have their own screen in Settings
+- Claude keys sync to your other devices with iCloud Keychain, so a key added on one is ready on all of them
 
 1.0.9
 - bug: library could hang on "Loading 0 of N recipes..." at launch, most often on Mac with a large iCloud folder

@@ -14,9 +14,8 @@ private let logger = Logger(subsystem: "com.opencookbook", category: "KeySharing
 /// The person's list of import keys and which one imports use.
 @MainActor
 protocol ImportKeyStoring {
-    /// Every key in the list, oldest first. Drops entries whose Keychain item is
-    /// gone, so it reads the Keychain once per key: call it to show the list, not
-    /// from a view's body.
+    /// Every key in the list, oldest first. Reads the Keychain: call it to show
+    /// the list, not from a view's body.
     func entries() -> [ImportKeyEntry]
     /// The key imports use, if one is selected.
     func selectedEntry() -> ImportKeyEntry?
@@ -36,11 +35,12 @@ protocol ImportKeyStoring {
     func updateSharer(id: UUID, from: String?)
     /// Removes the key from the list. If it was selected, the newest remaining own
     /// key is selected, or none: a shared key is never selected without the person
-    /// choosing it. If the Keychain item can't be deleted, it's left unlisted and unused.
+    /// choosing it. If the Keychain won't delete it, it stays listed but unselected.
     func remove(id: UUID)
 }
 
-/// Where key secrets are kept. The app uses the Keychain; previews and tests use memory.
+/// Where earlier builds kept key secrets, on this device only. Read once to move
+/// them into the `KeyVault`. Previews and tests use memory.
 @MainActor
 protocol SecretStorage {
     func read(account: String) throws(KeychainService.KeychainError) -> String?
@@ -51,6 +51,7 @@ protocol SecretStorage {
 /// The UserDefaults calls ImportKeyStore needs, so tests can keep them in memory.
 protocol DataDefaults {
     func data(forKey defaultName: String) -> Data?
+    func bool(forKey defaultName: String) -> Bool
     func set(_ value: Any?, forKey defaultName: String)
     func removeObject(forKey defaultName: String)
 }
@@ -71,23 +72,36 @@ struct KeychainSecretStorage: SecretStorage {
     }
 }
 
+/// Reads and writes the key list in the `KeyVault`, so the list, the keys, and
+/// which one imports use are the same on all the person's devices.
 @MainActor
 struct ImportKeyStore: ImportKeyStoring {
-    /// The single key the app stored before the list existed.
+    /// Where builds before the list kept their single key, on this device.
     static let legacyKeychainAccount = "anthropic-api-key"
     /// Who shared the legacy key, if anyone.
     static let legacyRecordDefaultsKey = "sharedKeyRecord"
+    /// The list as builds before iCloud Keychain kept it, on this device.
     static let listDefaultsKey = "importKeys"
+    /// Prefix of those builds' Keychain accounts, one per key.
     static let accountPrefix = "import-key."
+    /// Set once this device's earlier keys have been moved into the vault.
+    static let movedToVaultDefaultsKey = "importKeysMovedToVault"
 
-    let secrets: any SecretStorage
+    let vault: any KeyVault
+    let localSecrets: any SecretStorage
     let defaults: any DataDefaults
 
-    init(secrets: any SecretStorage = KeychainSecretStorage(), defaults: any DataDefaults = UserDefaults.standard) {
-        self.secrets = secrets
+    init(
+        vault: any KeyVault = SyncedKeychainVault(),
+        localSecrets: any SecretStorage = KeychainSecretStorage(),
+        defaults: any DataDefaults = UserDefaults.standard
+    ) {
+        self.vault = vault
+        self.localSecrets = localSecrets
         self.defaults = defaults
     }
 
+    /// The device-only Keychain account earlier builds used for a key.
     static func account(for id: UUID) -> String {
         accountPrefix + id.uuidString
     }
@@ -95,38 +109,37 @@ struct ImportKeyStore: ImportKeyStoring {
     // MARK: - Reading
 
     func entries() -> [ImportKeyEntry] {
-        loadList(dropMissingSecrets: true).entries
+        load().entries
     }
 
     func selectedEntry() -> ImportKeyEntry? {
-        let list = loadList()
-        return list.entries.first { $0.id == list.selectedID }
+        let snapshot = load()
+        return snapshot.entries.first { $0.id == snapshot.selectedID }
     }
 
     func readSelectedKey() throws(KeychainService.KeychainError) -> String? {
         guard let entry = selectedEntry() else { return nil }
-        return try secrets.read(account: Self.account(for: entry.id))
+        return try vault.secret(for: entry.id)
     }
 
     func entry(matching key: String) -> ImportKeyEntry? {
         let fingerprint = Self.fingerprint(of: key)
-        return loadList().entries.first { $0.fingerprint == fingerprint }
+        return entries().first { $0.fingerprint == fingerprint }
     }
 
     // MARK: - Writing
 
     @discardableResult
     func add(_ key: String, source: ImportKeyEntry.Source) throws(KeychainService.KeychainError) -> ImportKeyEntry {
-        var list = loadList()
         let fingerprint = Self.fingerprint(of: key)
 
-        if let index = list.entries.firstIndex(where: { $0.fingerprint == fingerprint }) {
-            if list.entries[index].isShared, case .shared = source {
-                list.entries[index].source = source
+        if var existing = load().entries.first(where: { $0.fingerprint == fingerprint }) {
+            if existing.isShared, case .shared = source, existing.source != source {
+                existing.source = source
+                save(details: existing)
             }
-            list.selectedID = list.entries[index].id
-            saveList(list)
-            return list.entries[index]
+            setSelection(existing.id)
+            return existing
         }
 
         let entry = ImportKeyEntry(
@@ -136,148 +149,220 @@ struct ImportKeyStore: ImportKeyStoring {
             maskedKey: APIKeyFormat.masked(key),
             addedAt: Date()
         )
-        // Keychain first: if the app stops before the list is saved, the item is
-        // unlisted and never used, rather than a listed entry with no key.
-        try secrets.save(account: Self.account(for: entry.id), value: key)
-        list.entries.append(entry)
-        list.selectedID = entry.id
-        saveList(list)
+        try vault.add(id: entry.id, secret: key, details: Self.encoded(entry))
+        setSelection(entry.id)
         return entry
     }
 
     func select(id: UUID) {
-        var list = loadList()
-        guard list.entries.contains(where: { $0.id == id }) else { return }
-        list.selectedID = id
-        saveList(list)
+        guard load().entries.contains(where: { $0.id == id }) else { return }
+        setSelection(id)
     }
 
     func updateSharer(id: UUID, from: String?) {
-        var list = loadList()
-        guard let index = list.entries.firstIndex(where: { $0.id == id }),
-              list.entries[index].isShared,
-              list.entries[index].source != .shared(from: from) else { return }
-        list.entries[index].source = .shared(from: from)
-        saveList(list)
+        guard var entry = load().entries.first(where: { $0.id == id }),
+              entry.isShared,
+              entry.source != .shared(from: from) else { return }
+        entry.source = .shared(from: from)
+        save(details: entry)
     }
 
     func remove(id: UUID) {
-        var list = loadList()
-        guard list.entries.contains(where: { $0.id == id }) else { return }
-        list.entries.removeAll { $0.id == id }
-        if list.selectedID == id {
-            list.selectedID = list.entries
-                .filter { $0.source == .own }
+        let snapshot = load()
+        guard snapshot.entries.contains(where: { $0.id == id }) else { return }
+        if snapshot.selectedID == id {
+            setSelection(snapshot.entries
+                .filter { $0.id != id && $0.source == .own }
                 .max { $0.addedAt < $1.addedAt }?
-                .id
+                .id)
         }
-        // List first: a failed delete leaves an unlisted item, never a listed entry without a key.
-        saveList(list)
         do {
-            try secrets.delete(account: Self.account(for: id))
+            try vault.delete(id: id)
         } catch {
-            logger.error("Removed a key from the list but couldn't delete its Keychain item")
+            logger.error("Couldn't delete a key from the Keychain")
         }
     }
 
-    // MARK: - List storage
+    // MARK: - Vault
 
-    /// The stored list, after moving in the legacy key if that hasn't happened yet.
-    /// With `dropMissingSecrets`, also drops entries whose Keychain item is gone.
-    private func loadList(dropMissingSecrets: Bool = false) -> ImportKeyList {
-        var list = storedList()
-        if !list.legacyMigrated {
-            list = migrateLegacyKey(into: list)
+    private struct Snapshot {
+        var entries: [ImportKeyEntry] = []
+        var selectedID: UUID?
+    }
+
+    /// The list, oldest first, and the selection. If the same key was added on two
+    /// devices before they synced, keeps the older copy and deletes the other.
+    private func load() -> Snapshot {
+        moveLocalKeysIfNeeded()
+
+        let items: [VaultItem]
+        do {
+            items = try vault.items()
+        } catch {
+            logger.error("Couldn't read the key list from the Keychain")
+            return Snapshot()
         }
-        guard dropMissingSecrets else { return list }
 
-        // For example, restored to a new device without the Keychain. Read errors
-        // keep the entry: the Keychain can be briefly unavailable, and losing the
-        // entry would lose the key.
-        let present = list.entries.filter { !isMissing($0) }
-        if present != list.entries {
-            list.entries = present
-            if !present.contains(where: { $0.id == list.selectedID }) {
-                list.selectedID = nil
+        var snapshot = Snapshot(selectedID: (try? vault.selectedID()) ?? nil)
+        var duplicates: [ImportKeyEntry] = []
+        for entry in Self.decoded(items) {
+            if snapshot.entries.contains(where: { $0.fingerprint == entry.fingerprint }) {
+                duplicates.append(entry)
+            } else {
+                snapshot.entries.append(entry)
             }
-            saveList(list)
         }
-        return list
+        for duplicate in duplicates {
+            if snapshot.selectedID == duplicate.id,
+               let kept = snapshot.entries.first(where: { $0.fingerprint == duplicate.fingerprint }) {
+                snapshot.selectedID = kept.id
+                setSelection(kept.id)
+            }
+            try? vault.delete(id: duplicate.id)
+        }
+        return snapshot
     }
 
-    private func storedList() -> ImportKeyList {
-        guard let data = defaults.data(forKey: Self.listDefaultsKey) else { return ImportKeyList() }
-        guard let list = try? JSONDecoder().decode(ImportKeyList.self, from: data) else {
-            // Unreadable list: start over, but don't move a legacy key into it again.
-            return ImportKeyList(legacyMigrated: true)
-        }
-        return list
+    /// Entries oldest first. Items whose details can't be read are skipped.
+    private static func decoded(_ items: [VaultItem]) -> [ImportKeyEntry] {
+        items
+            .compactMap { item in
+                guard let entry = try? JSONDecoder().decode(ImportKeyEntry.self, from: item.details),
+                      entry.id == item.id else { return nil }
+                return entry
+            }
+            .sorted { ($0.addedAt, $0.id.uuidString) < ($1.addedAt, $1.id.uuidString) }
     }
 
-    /// True only when the Keychain answered and the item isn't there (or is empty).
-    private func isMissing(_ entry: ImportKeyEntry) -> Bool {
+    private static func encoded(_ entry: ImportKeyEntry) throws(KeychainService.KeychainError) -> Data {
         do {
-            return (try secrets.read(account: Self.account(for: entry.id)) ?? "").isEmpty
+            return try JSONEncoder().encode(entry)
         } catch {
-            return false
+            throw .unexpectedData
         }
     }
 
-    private func saveList(_ list: ImportKeyList) {
-        if let data = try? JSONEncoder().encode(list) {
-            defaults.set(data, forKey: Self.listDefaultsKey)
+    private func save(details entry: ImportKeyEntry) {
+        do {
+            try vault.updateDetails(id: entry.id, details: Self.encoded(entry))
+        } catch {
+            logger.error("Couldn't update a key's details in the Keychain")
         }
     }
 
-    // MARK: - Migration
+    private func setSelection(_ id: UUID?) {
+        do {
+            try vault.setSelectedID(id)
+        } catch {
+            logger.error("Couldn't save which key imports use")
+        }
+    }
 
-    /// Moves the key stored before the list existed into `list`. If the legacy key
-    /// can't be read or copied, returns `list` unchanged and unsaved, so the move
-    /// is tried again on the next read (including the one inside `add`).
-    private func migrateLegacyKey(into list: ImportKeyList) -> ImportKeyList {
-        var list = list
+    // MARK: - Moving keys from earlier builds
+
+    /// Keys an earlier build kept on this device only.
+    private struct LocalKeys {
+        var keys: [(entry: ImportKeyEntry, secret: String)] = []
+        var selectedFingerprint: String?
+        /// Every Keychain account to delete once the keys are in the vault.
+        var accounts: [String] = []
+    }
+
+    /// Moves keys that earlier builds kept on this device into the vault, keeping
+    /// their names and dates. A selection already made on another device wins.
+    /// If anything can't be read or copied, the local keys stay put and the move
+    /// is tried again on the next read.
+    private func moveLocalKeysIfNeeded() {
+        guard !defaults.bool(forKey: Self.movedToVaultDefaultsKey),
+              let local = localKeys() else { return }
+
+        if !local.keys.isEmpty {
+            do {
+                var idsByFingerprint: [String: UUID] = [:]
+                for entry in Self.decoded(try vault.items()) where idsByFingerprint[entry.fingerprint] == nil {
+                    idsByFingerprint[entry.fingerprint] = entry.id
+                }
+                for (entry, secret) in local.keys where idsByFingerprint[entry.fingerprint] == nil {
+                    try vault.add(id: entry.id, secret: secret, details: Self.encoded(entry))
+                    idsByFingerprint[entry.fingerprint] = entry.id
+                }
+                if try vault.selectedID() == nil,
+                   let fingerprint = local.selectedFingerprint,
+                   let id = idsByFingerprint[fingerprint] {
+                    try vault.setSelectedID(id)
+                }
+            } catch {
+                logger.error("Couldn't move this device's keys to iCloud Keychain; will try again")
+                return
+            }
+        }
+
+        // The vault has them all, so the local copies are no longer read.
+        for account in local.accounts {
+            try? localSecrets.delete(account: account)
+        }
+        defaults.removeObject(forKey: Self.listDefaultsKey)
+        defaults.removeObject(forKey: Self.legacyRecordDefaultsKey)
+        defaults.set(true, forKey: Self.movedToVaultDefaultsKey)
+    }
+
+    /// The keys earlier builds left on this device, or nil if the Keychain couldn't be read.
+    private func localKeys() -> LocalKeys? {
+        var local = LocalKeys()
+        var legacyMoved = false
+
+        // The list from builds that kept several keys on this device.
+        if let data = defaults.data(forKey: Self.listDefaultsKey) {
+            // An unreadable list is dropped, along with any legacy key it may have replaced.
+            let list = (try? JSONDecoder().decode(ImportKeyList.self, from: data)) ?? ImportKeyList(legacyMigrated: true)
+            legacyMoved = list.legacyMigrated
+            for entry in list.entries {
+                let account = Self.account(for: entry.id)
+                let secret: String?
+                do {
+                    secret = try localSecrets.read(account: account)
+                } catch {
+                    return nil
+                }
+                local.accounts.append(account)
+                guard let secret, !secret.isEmpty else { continue }
+                local.keys.append((entry, secret))
+                if entry.id == list.selectedID {
+                    local.selectedFingerprint = entry.fingerprint
+                }
+            }
+        }
+
+        // The single key from builds before the list.
+        guard !legacyMoved else { return local }
         let storedKey: String?
         do {
-            storedKey = try secrets.read(account: Self.legacyKeychainAccount)
+            storedKey = try localSecrets.read(account: Self.legacyKeychainAccount)
         } catch {
-            return list
+            return nil
         }
+        guard let storedKey else { return local }
+        local.accounts.append(Self.legacyKeychainAccount)
 
         // Builds before the list saved typed text without trimming it.
-        let legacyKey = storedKey.flatMap { APIKeyFormat.normalized($0) }
-            ?? storedKey?.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        if let legacyKey, !legacyKey.isEmpty {
-            let fingerprint = Self.fingerprint(of: legacyKey)
-            if !list.entries.contains(where: { $0.fingerprint == fingerprint }) {
-                let entry = ImportKeyEntry(
-                    id: UUID(),
-                    source: legacySource(fingerprint: fingerprint),
-                    fingerprint: fingerprint,
-                    maskedKey: APIKeyFormat.masked(legacyKey),
-                    addedAt: Date()
-                )
-                do {
-                    try secrets.save(account: Self.account(for: entry.id), value: legacyKey)
-                } catch {
-                    return list
-                }
-                list.entries.append(entry)
-                // Keep a selection the person already made; otherwise imports keep using this key.
-                if list.selectedID == nil {
-                    list.selectedID = entry.id
-                }
-            }
+        let key = APIKeyFormat.normalized(storedKey) ?? storedKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        let fingerprint = Self.fingerprint(of: key)
+        guard !key.isEmpty, !local.keys.contains(where: { $0.entry.fingerprint == fingerprint }) else {
+            return local
         }
-
-        list.legacyMigrated = true
-        saveList(list)
-        // The list now owns the key; the old copy is no longer read.
-        if storedKey != nil {
-            try? secrets.delete(account: Self.legacyKeychainAccount)
+        let entry = ImportKeyEntry(
+            id: UUID(),
+            source: legacySource(fingerprint: fingerprint),
+            fingerprint: fingerprint,
+            maskedKey: APIKeyFormat.masked(key),
+            addedAt: Date()
+        )
+        local.keys.append((entry, key))
+        // Keep a selection the person already made; otherwise imports keep using this key.
+        if local.selectedFingerprint == nil {
+            local.selectedFingerprint = fingerprint
         }
-        defaults.removeObject(forKey: Self.legacyRecordDefaultsKey)
-        return list
+        return local
     }
 
     /// Shared, with the sharer's name, when the legacy record matches the legacy key.

@@ -17,6 +17,7 @@ struct ImportRecipeView: View {
     var tagPrompt: String = ""
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(SharedKeyCoordinator.self) private var coordinator
     @State private var viewModel = ImportRecipeViewModel()
     @State private var showError = false
     @State private var errorMessage = ""
@@ -29,6 +30,8 @@ struct ImportRecipeView: View {
 
     var body: some View {
         NavigationStack {
+            // Reading keyRevision redraws the sheet when a key is added from Claude Keys.
+            let _ = coordinator.keyRevision
             Form {
                 if !viewModel.hasAPIKey {
                     noAPIKeySection
@@ -58,6 +61,7 @@ struct ImportRecipeView: View {
             } message: {
                 Text(errorMessage)
             }
+            .settingsRouteDestinations(keyStore: ImportKeyStore())
             .onChange(of: viewModel.state) { _, newState in
                 switch newState {
                 case .success(let markdown):
@@ -122,6 +126,10 @@ struct ImportRecipeView: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical)
+
+            NavigationLink(value: SettingsRoute.claudeKeys) {
+                Label("Open Claude Keys", systemImage: "key.horizontal")
+            }
         }
     }
 

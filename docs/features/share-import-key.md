@@ -10,7 +10,7 @@
 
 Importing recipes in Open Cookbook needs a Claude API key, which each person currently supplies themselves. This feature lets a key owner give someone they trust access to recipe import, paid for by the owner, with a cap on how much it can cost. Nothing is built into the app binary and no backend of ours is involved.
 
-The owner creates a separate workspace in the Claude Console, sets a spending limit on it, and creates an API key there. In Open Cookbook, they enter the recipient's email address or phone number, the one the recipient uses with Apple, and the key. The app saves the key, end-to-end encrypted, in the owner's own iCloud and shares it with that one Apple Account. The owner sends the link with Messages, Mail or any other app. The recipient taps it, sees who is sharing and who pays, and taps **Add Key**. The key is saved to their Keychain, the same as a key they had typed in. The owner can stop the access at any time by disabling the key in the Console.
+The owner creates a separate workspace in the Claude Console, sets a spending limit on it, and creates an API key there. In Open Cookbook, they enter the recipient's email address or phone number, the one the recipient uses with Apple, and the key. The app saves the key, end-to-end encrypted, in the owner's own iCloud and shares it with that one Apple Account. The owner sends the link with Messages, Mail or any other app. The recipient taps it, sees who is sharing and who pays, and taps **Add Key**. The key is saved to their iCloud Keychain, the same as a key they had typed in, so it reaches all their devices from one invitation. The owner can stop the access at any time by disabling the key in the Console.
 
 ## 2. Problem Statement
 
@@ -50,6 +50,7 @@ The spec has the full acceptance criteria. In summary:
 4. **Shared by You (owner).** Each invitation shows as Waiting, Received or Expired. Received and expired invitations are deleted from iCloud, so their links stop working; this also runs quietly when the app starts. Waiting invitations can be canceled.
 5. **Shared key status and errors (recipient).** Each key in the list shows who shared it. Import errors name the sharer: "The key shared by *{from}* no longer works. Ask them to send a new one." and the spending-limit equivalent.
 6. **Several keys (Feature 7 in the spec).** People can keep more than one key and choose which one imports use. Adding a shared key never replaces their own.
+7. **Keys on every device.** Keys, their details, and which one imports use are kept in iCloud Keychain, so a key added on one device (typed in or from an invitation) is ready on the person's others. Removing a key removes it everywhere.
 
 ## 6. Non-Functional Requirements
 
