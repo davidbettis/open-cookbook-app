@@ -46,13 +46,17 @@ class ImportRecipeViewModel {
     }
 
     @ObservationIgnored
-    @AppStorage("claudeModel") private var claudeModelRawValue: String = AnthropicAPIService.ClaudeModel.sonnet.rawValue
+    @AppStorage("claudeModel") private var claudeModelRawValue: String = AnthropicAPIService.ClaudeModel.defaultModel.rawValue
 
     @ObservationIgnored
     private let keyStore: any ImportKeyStoring
 
-    init(keyStore: any ImportKeyStoring = ImportKeyStore()) {
+    @ObservationIgnored
+    private let modelResolver: ClaudeModelResolver
+
+    init(keyStore: any ImportKeyStoring = ImportKeyStore(), modelResolver: ClaudeModelResolver = ClaudeModelResolver()) {
         self.keyStore = keyStore
+        self.modelResolver = modelResolver
     }
 
     var isImporting: Bool {
@@ -120,12 +124,13 @@ class ImportRecipeViewModel {
             return
         }
 
-        await callAPI(failureContext: "this page", fallbackHint: "Try a different URL.") { service, apiKey, model in
-            logger.debug("Importing recipe from \(self.urlText) using model \(model.rawValue)")
+        await callAPI(failureContext: "this page", fallbackHint: "Try a different URL.") { service, apiKey, model, modelID in
+            logger.debug("Importing recipe from \(self.urlText) using model \(modelID)")
             return try await service.extractRecipe(
                 from: urlText,
                 apiKey: apiKey,
                 model: model,
+                modelID: modelID,
                 tagPrompt: tagPrompt
             )
         }
@@ -139,13 +144,13 @@ class ImportRecipeViewModel {
             return
         }
 
-        await callAPI(failureContext: "this photo", fallbackHint: "Try a different photo.") { service, apiKey, model in
+        await callAPI(failureContext: "this photo", fallbackHint: "Try a different photo.") { service, apiKey, _, modelID in
             let totalBytes = selectedImages.reduce(0) { $0 + $1.data.count }
-            logger.debug("Importing recipe from \(self.selectedImages.count) photo(s) (\(totalBytes) bytes) using model \(model.rawValue)")
+            logger.debug("Importing recipe from \(self.selectedImages.count) photo(s) (\(totalBytes) bytes) using model \(modelID)")
             return try await service.extractRecipeFromImages(
                 images: selectedImages,
                 apiKey: apiKey,
-                model: model,
+                modelID: modelID,
                 tagPrompt: tagPrompt
             )
         }
@@ -157,19 +162,20 @@ class ImportRecipeViewModel {
     private func callAPI(
         failureContext: String,
         fallbackHint: String,
-        extract: (AnthropicAPIService, String, AnthropicAPIService.ClaudeModel) async throws -> String
+        extract: (AnthropicAPIService, String, AnthropicAPIService.ClaudeModel, String) async throws -> String
     ) async {
         do {
             guard let apiKey = try keyStore.readSelectedKey(), !apiKey.isEmpty else {
                 state = .error(missingKeyMessage)
                 return
             }
-            let model = AnthropicAPIService.ClaudeModel(rawValue: claudeModelRawValue) ?? .sonnet
+            let model = AnthropicAPIService.ClaudeModel(storedValue: claudeModelRawValue)
 
             state = .extractingRecipe
 
+            let modelID = await modelResolver.modelID(for: model, apiKey: apiKey)
             let service = AnthropicAPIService()
-            let rawMarkdown = try await extract(service, apiKey, model)
+            let rawMarkdown = try await extract(service, apiKey, model, modelID)
 
             #if DEBUG
             logger.debug("Raw Claude response (\(rawMarkdown.count) chars):\n\(rawMarkdown)")

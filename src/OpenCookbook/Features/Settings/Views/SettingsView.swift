@@ -12,7 +12,7 @@ struct SettingsView: View {
     @AppStorage("autoNumberInstructions") private var autoNumberInstructions = true
     @AppStorage("amountDisplayFormat") private var amountDisplayFormat: String = AmountDisplayFormat.original.rawValue
     @AppStorage("importProvider") private var importProvider: String = "claude"
-    @AppStorage("claudeModel") private var claudeModelRawValue: String = AnthropicAPIService.ClaudeModel.sonnet.rawValue
+    @AppStorage("claudeModel") private var claudeModelRawValue: String = AnthropicAPIService.ClaudeModel.defaultModel.rawValue
     private let keyStore: any ImportKeyStoring = ImportKeyStore()
     @State private var showFolderPicker = false
     @State private var showChangeConfirmation = false
@@ -175,9 +175,9 @@ struct SettingsView: View {
             }
 
             if importProvider == "claude" {
-                Picker("Model", selection: $claudeModelRawValue) {
+                Picker("Model", selection: claudeModel) {
                     ForEach(AnthropicAPIService.ClaudeModel.allCases) { model in
-                        Text(model.displayName).tag(model.rawValue)
+                        Text(model.displayName).tag(model)
                     }
                 }
                 ClaudeKeysRow(keyStore: keyStore)
@@ -185,8 +185,16 @@ struct SettingsView: View {
         } header: {
             Text("Import Recipe")
         } footer: {
-            Text("Open Cookbook uses Claude to import recipes from websites or images.")
+            Text("Open Cookbook uses Claude to import recipes from websites or images. Imports use the newest version of the model you choose.")
         }
+    }
+
+    /// The stored model, read so that a model ID saved by an earlier build shows as its family.
+    private var claudeModel: Binding<AnthropicAPIService.ClaudeModel> {
+        Binding(
+            get: { AnthropicAPIService.ClaudeModel(storedValue: claudeModelRawValue) },
+            set: { claudeModelRawValue = $0.rawValue }
+        )
     }
 
     // MARK: - Helper Methods

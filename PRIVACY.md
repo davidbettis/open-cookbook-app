@@ -60,6 +60,7 @@ The Import from Website and Import from Photo features both use the Anthropic Cl
 * You can keep more than one key. Each key's Keychain item also holds a short description so Settings can tell the keys apart: its last four characters, when you added it, the name of the person who shared it (if someone did), and a one-way fingerprint used to spot the same key added twice. The Keychain also remembers which key imports use. The full key is never stored outside the Keychain.
 * Removing a key removes it from all your devices.
 * When you add a key, Open Cookbook checks it with Anthropic before saving it. That check goes only to Anthropic.
+* Once a day at most, when you import, Open Cookbook uses your key to ask Anthropic which Claude models it can use, so imports use the newest version of the model you chose. Only your key is sent, and only to Anthropic.
 * We have no access to your API key.
 
 **Third-party data processing:**

@@ -39,7 +39,7 @@ Both sources use the same extraction prompt (with minor source-specific preamble
 ### Settings
 - [ ] New "Import Recipe" section in SettingsView between "Display" and "Feedback"
 - [ ] Provider picker (default and only option: "Claude (Anthropic)") — designed for future on-device model support
-- [ ] Model picker with options dependent on provider; for Claude: Haiku, Sonnet, Opus (default: Sonnet)
+- [ ] Model picker with options dependent on provider; for Claude: Haiku, Sonnet, Opus (default: Sonnet). The picker names model families, not versions: each import uses the family's newest version, found with the Models API (`GET /v1/models`, newest first) at most once a day and cached, falling back to the newest version the build knows (`ClaudeModelResolver`). A setting saved by an earlier build as a model ID (e.g. `claude-sonnet-4-6`) maps to its family
 - [ ] API key field uses secure text entry (masked input) — only shown for Claude provider
 - [ ] API key is stored in the iOS Keychain, not UserDefaults or AppStorage
 - [ ] "Verify Key" button sends a lightweight API call and shows success/failure — only shown for Claude provider
