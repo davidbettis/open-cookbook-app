@@ -1,0 +1,324 @@
+# Feature Specification: Share an Import Key with iCloud
+
+**Status**: Draft
+**Priority**: P0
+**Supersedes**: the delivery parts of [share-import-key.md](share-import-key.md) (QR codes, scanning, the `opencookbook://` link). Its Feature 7 (key list) and the confirmation screen are kept.
+**PRD Reference**: [docs/features/share-import-key.md](../features/share-import-key.md); target users and goals are unchanged. Delivery changes are recorded under "Why change" below.
+**Author**: Claude Code
+**Last Updated**: 2026-12-01
+
+## Overview
+
+A key owner shares a capped Claude API key with one specific person through **CloudKit sharing**. The owner's app saves the key, end-to-end encrypted, as a record in the owner's own private iCloud database. It then shares that record with one invited person using Apple's standard share sheet, usually as an iMessage. The recipient taps the link, Open Cookbook opens, they confirm, and the key is added to their key list. Afterwards the record is removed.
+
+There's still no server of ours. Apple's iCloud stores the record, and both people's own iCloud accounts take part. The key never appears in an image, a URL, or a message body.
+
+### Why change (2026-12-01)
+
+The QR code held the raw key, so anyone who saw or kept a copy of the code had the key. That includes a photo of the screen, a screenshot in someone's Photos or iCloud, or a forwarded message. A custom URL scheme can also be claimed by another app. Hiding the key with a secret built into the app wouldn't help, because the secret can be extracted from the binary. A CloudKit share fixes both problems:
+
+| | QR code (old) | CloudKit share (new) |
+|---|---|---|
+| Intercepted code or link | Gives away the key | Useless: only the invited Apple Account can open it |
+| Another app claims the link | Possible (custom scheme) | Not possible (Apple routes the share to the app that owns the container) |
+| What the recipient does | Open the Camera or the app, scan, confirm | Tap the link in Messages, confirm |
+| Works remotely | Only by sending a picture of the key | Yes, it's designed for this |
+| Owner can cancel before pickup | No | Yes |
+
+### Kept from the QR design
+- **Key list (Feature 7):** `ImportKeyStore`, `ImportKeyEntry`, the Claude Keys section, Add My Key, and migration.
+- **`ConfirmSharedKeyView`** and its view model, with a new loading step.
+- **`.sharedKeyHost()`,** so the confirmation appears over any open sheet.
+- **`SharedKeyCoordinator`,** now holding an incoming share instead of a parsed URL.
+- **Errors and verification:** `SharedKeyMessages`, `KeyVerifier`, `APIKeyFormat`, and the `AnthropicAPIService` changes (`.usageLimitReached`, `mapError`).
+
+### Removed
+- `QRCodeService`, `QRScannerView`, and `AddSharedKeyView` with its view model (camera, Photos, file import, drag and drop).
+- The `opencookbook://` scheme (`CFBundleURLTypes`) and URL parsing in `SharedKeyPayload`.
+- **Copy Link,** the "Tap to show code" overlay, and `ShareCodeSheet`.
+- The camera usage string goes back to its original text, which mentions recipe photos only.
+
+The QR version is unreleased: main is on 1.0.9, and 1.0.10 only exists on this branch. So there are no codes in the wild and no compatibility to keep.
+
+## User Stories
+
+1. **US-1 (Owner):** As a key owner, I want to send a key to a specific person from my phone's share sheet, so that only that person can receive it.
+2. **US-2 (Owner):** As a key owner, I want the app to make me set up a separate key with a spending limit first, so that I never hand out my main key by mistake.
+3. **US-3 (Owner):** As a key owner, I want to see who I've shared with and cancel invitations that haven't been opened, so that I stay in control.
+4. **US-4 (Recipient, non-technical):** As a recipient, I want to tap a link in Messages and press one button, so that recipe import just works without my knowing what an API key is.
+5. **US-5 (Recipient):** As a recipient, I want to see who is sharing with me and that they're paying, before anything is saved.
+6. **US-6 (Recipient):** As a recipient, I want a clear message when the shared key stops working, telling me who to ask.
+
+## Acceptance Criteria
+
+### Feature A: Owner setup checklist
+- [ ] AC-A.1: **Settings → Share Access → Share an Import Key…** opens `ShareImportKeyView`.
+- [ ] AC-A.2: The screen starts with three required steps, each a toggle row:
+  1. "I created a workspace for this person in the Claude Console."
+  2. "I set a monthly spending limit on that workspace."
+  3. "I created a new key in that workspace."
+
+  There's an **Open the Claude Console** link, and the warning "Never share your main key."
+- [ ] AC-A.3: The key field and the **Share…** button stay disabled until all three steps are checked. The checks aren't remembered between visits.
+- [ ] AC-A.4: The required field "Who is this for?" (40 characters max) is cleaned up the same way the old `from` field was. The optional "Your name" field is still remembered in `@AppStorage("shareKey.ownerName")`.
+
+### Feature B: Owner creates and sends the share
+- [ ] AC-B.1: The key is trimmed and checked with `APIKeyFormat`, and the inline format error is unchanged.
+- [ ] AC-B.2: If the key matches any key in the owner's own Claude Keys list, a confirmation dialog appears (unchanged from AC-7.10). **Cancel** is the default.
+- [ ] AC-B.3: If the key's fingerprint matches an earlier share to a *different* person (see Feature D's log), the screen warns: "You already shared this key with {name}. Give each person their own workspace so you can turn them off separately." The owner can continue.
+- [ ] AC-B.4: **Share…** first verifies the key with Anthropic. On failure, it shows the owner-verify messages and creates nothing.
+- [ ] AC-B.5: After verification, a `ShareLink` uses `CKShareTransferRepresentation.prepareShare` to create the record and its share. Only invited people can open it, with read-only access (see Technical Design). The system share sheet then opens. Its title reads "Recipe import from {owner name}", or "Recipe import" when no owner name is set.
+- [ ] AC-B.6: The owner's app never writes the key to its Keychain, `UserDefaults`, or disk. It exists only in the encrypted CloudKit record and in memory, and the view model drops it on disappear.
+- [ ] AC-B.7: If iCloud isn't available (`accountStatus != .available`), **Share…** is replaced by "Sign in to iCloud in Settings to share a key." If the share can't be saved, the screen shows "Couldn't create the invitation. Check your connection and try again."
+
+### Feature C: Recipient receives the share
+- [ ] AC-C.1: `Info.plist` has `CKSharingSupported = YES`. A scene delegate, installed via `UIApplicationDelegateAdaptor`, implements `windowScene(_:userDidAcceptCloudKitShareWith:)` and passes the metadata to `SharedKeyCoordinator.receive(_:)`.
+- [ ] AC-C.2: The coordinator ignores shares whose root record type isn't `SharedImportKey`. Otherwise it sets `pendingShare` in memory only. `.sharedKeyHost()` presents `ConfirmSharedKeyView`, waiting until onboarding is done, exactly as the old link did.
+- [ ] AC-C.3: Before anything is accepted, the sheet shows:
+  - the headline "{owner} is sharing recipe import with you"
+  - the billing note "Imports will be billed to {owner}. They can turn it off at any time."
+  - **Add Key** and **Cancel**
+
+  `{owner}` comes from the share's iCloud owner identity (`metadata.ownerIdentity.nameComponents`, formatted). If that's missing, it uses the share title, then "Someone".
+- [ ] AC-C.4: **Cancel** changes nothing and doesn't accept the share. The link keeps working until the owner cancels it or it expires.
+- [ ] AC-C.5: **Add Key** runs these steps, showing progress:
+  1. Accept the share (`CKAcceptSharesOperation`).
+  2. Fetch the root record from the shared database.
+  3. Read and validate the key with `APIKeyFormat`.
+  4. If it's already in the list, go to the existing already-added states (AC-7.4).
+  5. Otherwise verify the key with Anthropic, then `store.add(key, source: .shared(from: owner))`, set `importProvider = "claude"`, and call `keyDidChange()`.
+  6. Show the success state.
+- [ ] AC-C.6: After the key is saved, or found to be already listed, the recipient leaves the share by deleting the `CKShare` from their shared database. This is best effort: a failure is logged, not shown.
+- [ ] AC-C.7: If the record's `expiresAt` is in the past, the sheet shows "This invitation has expired. Ask {owner} to send a new one." and nothing is saved.
+- [ ] AC-C.8: Errors:
+
+  | Condition | Text |
+  |---|---|
+  | No iCloud account | Sign in to iCloud in Settings to receive this key. |
+  | Not a participant, or the share was deleted | This invitation isn't available. It may have been canceled, or sent to a different Apple Account. Ask {owner} to send it again. |
+  | Network | Couldn't reach iCloud. Check your connection and try again. |
+  | Bad key, or a newer `version` | This invitation can't be used with this version of Open Cookbook. Update the app and try again. |
+
+  Anthropic verification failures use the existing confirm messages.
+- [ ] AC-C.9: Closing the sheet during **Add Key** cancels the task, and a cancelled task never writes to the key list (unchanged from AC-5.5). If the share was already accepted, it stays accepted, and the link can be opened again.
+
+### Feature D: Owner sees and cleans up shares
+- [ ] AC-D.1: The Share Access section lists a **Shared With** row for each share in the local log: the recipient's name, the masked key, the date, and a status of *Waiting*, *Received* or *Expired*.
+- [ ] AC-D.2: Swiping a *Waiting* row offers **Cancel Invitation**, which deletes the record (and with it the share). For *Received* rows, the action is **Remove from List** and the footer says "To turn off their access, disable this key in the Claude Console", with a link to the Console.
+- [ ] AC-D.3: Each time Settings appears and the app comes to the foreground, the owner's app refreshes its shares from the `KeyShares` zone:
+  - If any participant other than the owner is `.accepted`, or the recipient has left the share, the log is marked *Received* and the record is deleted.
+  - Shares with no invited participants after 1 hour (the share sheet was dismissed) are deleted, and their log entry is removed.
+  - Shares past `expiresAt` (7 days) are deleted and marked *Expired*.
+- [ ] AC-D.4: The log is a non-secret list in `UserDefaults` (`keyShareLog`): id, record name, recipient name, masked key, fingerprint, created date, and status. It never holds the key.
+
+### Carried over unchanged
+AC-5.4a (model choice), Feature 6 (sharer-aware import errors, now with the owner name taken from iCloud), and all of Feature 7.
+
+## Technical Design
+
+### Architecture
+
+```
+OWNER                                              RECIPIENT
+ShareImportKeyView                                 Messages link (iCloud share URL)
+  checklist ─ key ─ verify (Anthropic)                    │ tap
+  ShareLink(item: KeyShareItem)                           ▼
+     │ CKShareTransferRepresentation.prepareShare  SceneDelegate.userDidAcceptCloudKitShareWith
+     ▼                                                    │ CKShare.Metadata
+KeyShareService.createShare ──► owner private DB         ▼
+  zone "KeyShares"                                 SharedKeyCoordinator.receive ─► pendingShare
+  SharedImportKey record (encryptedValues.key)            │ .sharedKeyHost()
+  CKShare(rootRecord:) participants: invited only         ▼
+     ▲                                             ConfirmSharedKeyView ─ ViewModel
+     │ refresh(): accepted/expired → delete               │ Add Key
+     │                                                    ▼
+ShareAccessSection (Shared With log)               KeyShareService.accept ─► shared DB fetch
+                                                    → verify → ImportKeyStore.add → leave share
+```
+
+### CloudKit layout
+- **Container:** the existing `iCloud.com.opencookbook.OpenCookbook`. Add `CloudKit` to `com.apple.developer.icloud-services`, alongside `CloudDocuments`.
+- **Owner's private database:** a custom zone `KeyShares`, since record-level shares require a custom zone. It holds one `SharedImportKey` record for each invitation.
+
+| Field | Storage | Purpose |
+|---|---|---|
+| `key` | `encryptedValues` | The API key. End-to-end encrypted, so Apple can't read it. |
+| `from` | `encryptedValues` | The owner's display name, used if the iCloud identity has no name. |
+| `version` | plain `Int64` (1) | Lets newer apps refuse formats they don't understand. |
+| `provider` | plain `String` ("claude") | Room for other import services later. |
+| `expiresAt` | plain `Date` | Checked on both sides. |
+
+- **Share:** `CKShare(rootRecord:)` with `publicPermission = .none` and title `"Recipe import from {from}"`. The share sheet's options are limited with `CKAllowedSharingOptions(allowedParticipantPermissionOptions: .readOnly, allowedParticipantAccessOptions: .specifiedRecipientsOnly)`, so the owner can't make it open to anyone with the link.
+- **Recipient:** reads through `sharedCloudDatabase`, then deletes the share record there to leave.
+- **Schema:** the record type must be deployed to the Production environment in the CloudKit Console before any TestFlight or App Store build. See Phase 5.
+
+### Services
+
+```swift
+/// Everything that touches CloudKit, behind a protocol so view models are testable.
+@MainActor
+protocol KeySharing {
+    func accountAvailable() async -> Bool
+    /// Owner: saves record + share in one CKModifyRecordsOperation; returns the share for ShareLink.
+    func createShare(key: String, from: String?, recipient: String) async throws(KeyShareError) -> CKShare
+    /// Owner: reconciles the KeyShares zone with the local log (AC-D.3).
+    func refreshOutgoing() async
+    func cancel(logID: UUID) async throws(KeyShareError)
+    /// Recipient: accept, fetch root record, decode. Doesn't touch the key list.
+    func receive(_ share: IncomingShare) async throws(KeyShareError) -> SharedKeyPayload
+    /// Recipient: best-effort leave.
+    func leave(_ share: IncomingShare) async
+}
+
+/// What the coordinator holds. Wraps CKShare.Metadata, which tests can't build,
+/// behind plain values.
+struct IncomingShare: Identifiable, Sendable {
+    let id: UUID
+    let ownerName: String?          // formatted ownerIdentity.nameComponents
+    let title: String?
+    let metadata: CKShare.Metadata? // nil in tests and previews
+}
+
+enum KeyShareError: LocalizedError, Equatable {
+    case noAccount, unavailable, network, unsupported, expired, saveFailed
+}
+```
+
+- `CloudKitKeySharing` is the real implementation. `FakeKeySharing` (DEBUG) backs tests and previews, alongside `InMemorySecretStorage`.
+- `CKError` mapping:
+  - `.notAuthenticated` → `.noAccount`
+  - `.unknownItem`, `.participantMayNeedVerification`, `.zoneNotFound` → `.unavailable`
+  - `.networkUnavailable`, `.networkFailure`, `.serviceUnavailable` → `.network`
+- `SharedKeyPayload` keeps `key`, `from`, `version`, `provider`, the masking, and the redacted descriptions. Its URL encoding and parsing are removed.
+- `KeyShareLog`, stored in `UserDefaults` under `keyShareLog`, follows the `ImportKeyList` pattern: one JSON value, behind `DataDefaults` for tests.
+
+### Share acceptance plumbing
+
+SwiftUI has no modifier for accepting CloudKit shares, so the app adds a small UIKit adaptor:
+
+```swift
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ app: UIApplication, configurationForConnecting session: UISceneSession,
+                     options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        let config = UISceneConfiguration(name: nil, sessionRole: session.role)
+        config.delegateClass = SceneDelegate.self
+        return config
+    }
+}
+
+final class SceneDelegate: NSObject, UIWindowSceneDelegate {
+    func windowScene(_ scene: UIWindowScene, userDidAcceptCloudKitShareWith metadata: CKShare.Metadata) {
+        Task { @MainActor in SharedKeyCoordinator.shared?.receive(metadata) }
+    }
+}
+```
+
+- **Cold launch:** the metadata can arrive in `connectionOptions.cloudKitShareMetadata` instead. The scene delegate's `scene(_:willConnectTo:options:)` sends it the same way.
+- **Reaching the coordinator:** the delegate can't read SwiftUI's environment, so the app sets a weak static reference to the coordinator when it starts. This is the one place a global is used.
+- **Existing behaviour:** adding a scene delegate mustn't break `onOpenURL` for recipe files. A test confirms that file opening still works.
+
+### View models
+
+| View model | Change |
+|---|---|
+| `ShareImportKeyViewModel` | Adds `checklist: [Bool]` (3), `recipientName`, and `duplicateShareWarning`. `canShare` requires the checklist, the recipient name, a valid key format, and an available account. QR state is replaced by `state: editing, verifying, readyToShare(KeyShareItem), failed`. `clear()` is kept. |
+| `ConfirmSharedKeyViewModel` | Takes an `IncomingShare` and `KeySharing`. Adds a `.receiving` state before verifying. The masked key and the already-added check happen after `receive`. `leave` runs after `.saved` and after the already-added states finish. |
+| `ShareAccessViewModel` (new) | Holds the log rows, `refresh()`, `cancel(_:)` and `removeFromList(_:)`. |
+| `SharedKeyCoordinator` | `pendingPayload` becomes `pendingShare: IncomingShare?`. `handle(_ url:)` is removed, along with `linkError` and its alert. The host stack and `keyRevision` are kept. |
+
+### Views
+- **`ShareImportKeyView`:** the checklist section, then the recipient and owner names, the key field, and `ShareLink`. It stays under 100 lines by keeping `ShareKeySetupSection` (rewritten as the checklist) and `ShareKeyInputSection`.
+- **`ShareAccessSection`:** gains the **Shared With** rows, extracted as `KeyShareRow`.
+- **`ImportKeysSection`:**
+  - **Add Shared Key…** is replaced by footer text: "Got an invitation from someone? Open the link they sent you."
+  - **Review Shared Key…** stays as the fallback while a share is pending.
+- **`ConfirmSharedKeyView`:** adds the receiving progress state and the new error rows.
+- **Removed:** `OpenCookbookApp.onOpenURL` no longer calls the coordinator. It goes straight to `handleIncomingURL`.
+
+### Security notes
+- **Interception:** a forwarded or screenshotted link doesn't work for anyone else, because the share admits only the invited participant's Apple Account. This rests on `.specifiedRecipientsOnly`, which the share sheet options enforce.
+- **At rest:** the key is in `encryptedValues`, which are encrypted with keys held in iCloud Keychain. Apple can't read it. A record nobody cleans up only lives in the owner's own iCloud.
+- **What deleting does and doesn't do:** deleting the record stops new pickups. It doesn't revoke a key the recipient already saved; the Console still does that, and the UI says so (AC-D.2).
+- **Expiry:** an app enforces it, not a server. The owner's app deletes expired records when it next runs, and the recipient's app refuses them.
+- **Malicious invitation:** a stranger can't add their own key without the person noticing. The confirmation sheet shows the sender's iCloud name before anything is accepted, and nothing is saved without **Add Key**.
+- **Logging:** no logs mention the key, the share URL, or names. Only state transitions and `CKError` codes are logged.
+- **Code review checklist:** carry over the old spec's checklist, minus the URL and pasteboard items. Add one: `grep` finds no logging of `encryptedValues`.
+
+## Dependencies
+
+| Dependency | Use | Availability |
+|---|---|---|
+| CloudKit `CKShare`, `CKAcceptSharesOperation`, `encryptedValues` | Delivery | iOS 15+ |
+| `CKShareTransferRepresentation`, `ShareLink` | Owner share sheet | iOS 16+ |
+| `UIWindowSceneDelegate.windowScene(_:userDidAcceptCloudKitShareWith:)` | Receiving | iOS 15+ |
+| Existing: `ImportKeyStore`, `KeyVerifier`, `AnthropicAPIService` | | Unchanged |
+
+There are no new packages. The deployment target stays at iOS 17.6. The changes to entitlements and `Info.plist` are listed above. `PrivacyInfo.xcprivacy` needs no change, because CloudKit isn't a required-reason API.
+
+## Testing Strategy
+
+Unit tests use Swift Testing with `FakeKeySharing`, `InMemorySecretStorage` and `InMemoryDefaults`.
+
+| File | Covers |
+|---|---|
+| `ShareImportKeyViewModelTests` | Checklist gating; recipient required; own-key dialog; duplicate-share warning; verify failure creates nothing; no-account state; `clear()` |
+| `ConfirmSharedKeyViewModelTests` | Cancel doesn't call `receive`; Add Key → receive → verify → add → leave; already listed → existing choice states plus leave; expired; each `KeyShareError` message; cancelled during receive or verify writes nothing; owner name fallbacks |
+| `ShareAccessViewModelTests` | Log rows; cancel deletes and drops the row; Received rows show the Console note |
+| `KeyShareLogTests` | Encode, decode and corrupt-data handling, like `ImportKeyStoreTests` |
+| `CloudKitKeySharingTests` | `CKError` → `KeyShareError` mapping; record ↔ payload encoding (with `CKRecord` built in memory, no network) |
+| `SharedKeyCoordinatorTests` | `receive` sets `pendingShare`; wrong record type ignored; host stack unchanged |
+| Remove | `SharedKeyPayload` URL tests, `QRCodeServiceTests`, `AddSharedKeyViewModelTests` |
+
+**Manual matrix.** CloudKit sharing needs two real devices signed in to *different* Apple Accounts. The Simulator can't accept shares reliably.
+
+| Scenario | iPhone → iPhone | iPhone → Mac (Designed for iPad) |
+|---|:-:|:-:|
+| Share via Messages, recipient taps, app already open | ✓ | ✓ |
+| Recipient's app not running (cold launch) | ✓ | ✓ |
+| Recipient doesn't have the app installed | ✓ | |
+| Link forwarded to a third account → "isn't available" | ✓ | |
+| Owner cancels before pickup → "isn't available" | ✓ | |
+| Recipient cancels, then opens the link again | ✓ | |
+| Owner refresh after pickup → Received, record gone (CloudKit Console) | ✓ | |
+| Invitation over 7 days old → Expired on both sides (use a test hook to shorten it) | ✓ | |
+| Recipient not signed in to iCloud | ✓ | |
+| Link arrives while the Import sheet is open → appears over it | ✓ | |
+| TestFlight build against the Production schema | ✓ | |
+
+## Implementation Phases
+
+0. **Spike (half a day).** Prove these on two devices before building anything else:
+   - `ShareLink` with `CKShareTransferRepresentation` and `.specifiedRecipientsOnly`
+   - the scene-delegate callback in a SwiftUI app, cold and warm
+   - fetching the root record and reading `encryptedValues` as the participant
+   - the same on Mac (Designed for iPad)
+
+   Record the answers to Open Questions 1–4.
+1. ~~**Remove the QR delivery.**~~ Done in PR #15. That removal went further than planned: the confirmation sheet, `.sharedKeyHost()`, the coordinator's pending state, `SharedKeyPayload`, the **Share Access** section, and the confirm and owner error messages were removed too, because nothing could reach them. Restore them from `archive/share-import-key-qr` in Phases 2–4.
+2. **CloudKit foundation.** Entitlements, `CKSharingSupported`, `KeySharing`, `CloudKitKeySharing`, `FakeKeySharing`, `KeyShareError`, `KeyShareLog`, the AppDelegate and SceneDelegate, and coordinator changes, with tests.
+3. **Recipient.** Receiving states in `ConfirmSharedKeyViewModel` and the view, leaving the share, and errors, with tests.
+4. **Owner.** The checklist, the recipient field, the duplicate warning, `ShareLink`, the **Shared With** rows, refresh and cancel, with tests.
+5. **Ship prep.**
+   - Deploy the schema to Production.
+   - Update `PRIVACY.md`: the key passes through the owner's and recipient's iCloud, end-to-end encrypted, never through our servers.
+   - Update `README.md`, `RELEASES.md` and the feature PRD.
+   - Run the manual matrix, including the TestFlight row.
+
+## Open Questions
+
+1. **Can the masked key be shown before accepting?** `CKFetchShareMetadataOperation` with `shouldFetchRootRecord` may return the root record before the share is accepted. If it does, the sheet can show the masked key up front, and already-listed keys can be detected before **Add Key**. The design works either way.
+2. **Recipient without the app.** What does tapping the link show when Open Cookbook isn't installed? Apple usually offers the App Store; confirm this, and write the owner's hint text to match.
+3. **Mac (Designed for iPad).** Do sharing and acceptance work there? If not, hide **Share…** on Mac, and have a Mac recipient open the link on their iPhone or iPad. iCloud Keychain doesn't sync the key list, which is stored per device, so that recipient would need a second invitation for the Mac.
+4. **Participant handles.** The invitation must go to an email address or phone number attached to the recipient's Apple Account. That can be their sign-in email (which needn't be @icloud.com), a verified phone number, or another address they've added. Sending through Messages to their iPhone number usually matches. An address that isn't attached, like an old work email, can't be accepted. How clear is the failure, and should the owner's screen say "Send it to the phone number or email they use with Apple"?
+5. ~~**Branch plan.**~~ **Decided 2026-12-01:** PR #15 ships only the key list and Add My Key, with the QR delivery removed (Phase 1). iCloud sharing is built on a new branch, `feature/share-import-key-cloudkit`. The QR version is kept on the local branch `archive/share-import-key-qr`, so the confirmation sheet, `.sharedKeyHost()`, the coordinator's host stack, `SharedKeyPayload` and their tests can be restored from it with `git checkout archive/share-import-key-qr -- <path>`.
+
+## Risks
+
+| Risk | Mitigation |
+|---|---|
+| The recipient's Apple Account doesn't match the handle the owner sent to | Clear "sent to a different Apple Account" message; the owner can resend to the phone number or email the recipient uses with Apple (Open Question 4) |
+| The schema isn't deployed to Production, so sharing fails in TestFlight or the App Store | Phase 5 checklist item, and a TestFlight row in the manual matrix |
+| The owner never reopens the app, so expired records stay in their iCloud | The records are encrypted, only the invited person could open them, and the recipient's app refuses expired ones |
+| Scene-delegate plumbing interferes with SwiftUI's lifecycle or `onOpenURL` | Phase 0 spike, and a regression test for file opening |
+| Both people need iCloud | Most people already have it; show clear "Sign in to iCloud" messages |
+| The spending limit only takes effect about a minute later (Phase 0 of the old spec) | Unchanged; the checklist and the PRD already accept this |

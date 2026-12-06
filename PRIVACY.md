@@ -5,7 +5,7 @@ layout: base
 
 # Privacy Policy for Open Cookbook
 
-Last updated: 2026-02-22
+Last updated: 2026-12-01
 
 ## No Data Collection by Us
 
@@ -57,6 +57,8 @@ The Import from Website and Import from Photo features both use the Anthropic Cl
 **How your API key is stored:**
 
 * Your API key is stored locally in the iOS Keychain, Apple's secure on-device credential storage. It is never stored in plain text or transmitted to us.
+* You can keep more than one key. For each one, the app also saves a short description on your device, including its last four characters and when you added it, so Settings can tell the keys apart. The full key is never stored outside the Keychain.
+* When you add a key, Open Cookbook checks it with Anthropic before saving it. That check goes only to Anthropic.
 * We have no access to your API key.
 
 **Third-party data processing:**
