@@ -38,11 +38,6 @@ struct InvitationReadySheet: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
-
-                Text("You'll see when they've added it under Shared by You in Claude Keys.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
             }
             .padding()
             .navigationBarTitleDisplayMode(.inline)
