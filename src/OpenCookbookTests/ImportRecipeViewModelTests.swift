@@ -32,7 +32,7 @@ struct ImportRecipeViewModelTests {
         let vm = ImportRecipeViewModel()
         vm.state = .extractingRecipe
         #expect(vm.isImporting == true)
-        #expect(vm.statusMessage == "Extracting recipe with Claude...")
+        #expect(vm.statusMessage == "Importing recipe…")
     }
 
     @Test("isImporting false for other states")
@@ -158,7 +158,7 @@ struct ImportRecipeViewModelTests {
         vm.source = .photo
         vm.selectedImages = [(data: Data([0xFF]), mediaType: "image/jpeg")]
         vm.state = .extractingRecipe
-        #expect(vm.statusMessage == "Extracting recipe from photo...")
+        #expect(vm.statusMessage == "Importing from photo…")
     }
 
     @Test("Photo status message when extracting with multiple photos")
@@ -171,7 +171,7 @@ struct ImportRecipeViewModelTests {
             (data: Data([0xFF]), mediaType: "image/jpeg"),
         ]
         vm.state = .extractingRecipe
-        #expect(vm.statusMessage == "Extracting recipe from 3 photos...")
+        #expect(vm.statusMessage == "Importing from 3 photos…")
     }
 
     @Test("Website status message when extracting")
@@ -179,7 +179,7 @@ struct ImportRecipeViewModelTests {
         let vm = ImportRecipeViewModel()
         vm.source = .website
         vm.state = .extractingRecipe
-        #expect(vm.statusMessage == "Extracting recipe with Claude...")
+        #expect(vm.statusMessage == "Importing recipe…")
     }
 
     @Test("Import with no photo selected yields error")

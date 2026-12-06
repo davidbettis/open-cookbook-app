@@ -58,7 +58,7 @@ Search recipes by title, ingredients, tags, or recipe content. Filter by tags de
 
 ### Search Bar
 - Prominent at top of recipe list
-- Placeholder text: "Search recipes..."
+- Placeholder text: "Search"
 - Clear button (X) to reset search
 - Search icon on left
 

@@ -26,7 +26,7 @@ enum RecipeParseError: Error, LocalizedError {
         case .missingTitle:
             return "Recipe is missing a title"
         case .encodingError:
-            return "File encoding error"
+            return "This recipe file can't be read."
         }
     }
 }
@@ -72,7 +72,7 @@ enum RecipeDeleteError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .fileNotFound:
-            return "Recipe file not found. It may have been deleted externally."
+            return "Recipe file not found. It may have been deleted."
         case .permissionDenied:
             return "Permission denied. Cannot delete this recipe file."
         case .fileLocked:

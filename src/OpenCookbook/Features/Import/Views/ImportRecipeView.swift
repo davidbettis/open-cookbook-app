@@ -135,7 +135,7 @@ struct ImportRecipeView: View {
 
     private var urlInputSection: some View {
         Section {
-            TextField("Paste recipe URL here", text: $viewModel.urlText)
+            TextField("Recipe URL", text: $viewModel.urlText)
                 .keyboardType(.URL)
                 .textContentType(.URL)
                 .autocorrectionDisabled()
@@ -149,8 +149,6 @@ struct ImportRecipeView: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(viewModel.urlText.isEmpty || viewModel.isImporting)
-        } header: {
-            Text("Paste a recipe URL and Claude will extract the recipe for you.")
         }
     }
 
@@ -205,9 +203,9 @@ struct ImportRecipeView: View {
             .disabled(selectedUIImages.isEmpty || viewModel.isImporting)
         } header: {
             if ProcessInfo.processInfo.isiOSAppOnMac {
-                Text("Choose image files of a recipe. Select multiple files for multi-page recipes.")
+                Text("For recipes that span pages, add up to \(ImportRecipeViewModel.maxPhotos) images.")
             } else {
-                Text("Take photos of a recipe or choose from your library. Select multiple photos for multi-page recipes.")
+                Text("For recipes that span pages, add up to \(ImportRecipeViewModel.maxPhotos) photos.")
             }
         }
     }

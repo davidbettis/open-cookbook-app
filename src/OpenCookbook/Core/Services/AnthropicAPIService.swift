@@ -26,15 +26,15 @@ class AnthropicAPIService {
 
         var errorDescription: String? {
             switch self {
-            case .noAPIKey: return "No API key configured. Add your key in Settings."
+            case .noAPIKey: return "Add a Claude key in Settings to import recipes."
             case .invalidResponse(let code, let message):
                 if message.isEmpty {
-                    return "The Claude API returned an error (HTTP \(code))."
+                    return "Claude had a problem (error \(code)). Try again."
                 }
                 return "Claude API error: \(message)"
-            case .decodingError: return "Could not parse the API response."
-            case .networkError: return "Network error contacting the Claude API."
-            case .rateLimited: return "Rate limited. Please wait a moment and try again."
+            case .decodingError: return "Claude sent an unexpected reply. Try again."
+            case .networkError: return "Couldn't reach Claude. Check your connection and try again."
+            case .rateLimited: return "Too many imports at once. Wait a minute and try again."
             case .invalidAPIKey: return "Your API key is invalid. Remove it and add a new key in Settings."
             case .notARecipe: return "This page doesn't appear to contain a recipe."
             case .imageTooLarge: return "The image is too large. Try a smaller photo or lower resolution."

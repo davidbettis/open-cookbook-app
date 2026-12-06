@@ -75,7 +75,7 @@ struct ShareAccessSection: View {
         } footer: {
             Text(viewModel.hasReceived
                 ? "To turn off someone's access, disable their key in the Claude Console."
-                : "Share a Claude key with friends or family. They can quickly import recipes using websites or photos. Spare them the complexity of getting a Claude account and key. You are financially responsible for keys from your account.")
+                : "Let friends or family import recipes with your Claude key, without their own account. Their imports are billed to you.")
         }
     }
 }

@@ -68,11 +68,11 @@ class ImportRecipeViewModel {
         switch state {
         case .extractingRecipe:
             if source == .website {
-                return "Extracting recipe with Claude..."
+                return "Importing recipe…"
             }
             return selectedImages.count > 1
-                ? "Extracting recipe from \(selectedImages.count) photos..."
-                : "Extracting recipe from photo..."
+                ? "Importing from \(selectedImages.count) photos…"
+                : "Importing from photo…"
         default: return ""
         }
     }
@@ -87,9 +87,9 @@ class ImportRecipeViewModel {
         keyStore.entries().isEmpty ? Self.noKeyMessage : Self.noSelectedKeyMessage
     }
 
-    static let noKeyMessage = "No API key configured. Add your key in Settings."
+    static let noKeyMessage = "Add a Claude key in Settings to import recipes."
     static let noSelectedKeyMessage = "No key is selected for imports. Choose a key in Settings."
-    static let keyUnreadableMessage = "Couldn't read your key from the Keychain. Try again, or remove the key and add it again in Settings."
+    static let keyUnreadableMessage = "Couldn't read your key. Try again, or remove it and add it again in Settings."
 
     #if canImport(UIKit)
     func addImage(_ image: UIImage) {

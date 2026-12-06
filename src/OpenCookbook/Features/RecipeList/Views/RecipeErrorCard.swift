@@ -25,7 +25,7 @@ struct RecipeErrorCard: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text("Parse Error")
+                Text("Can't Read Recipe")
                     .font(.headline)
                     .foregroundStyle(.primary)
 

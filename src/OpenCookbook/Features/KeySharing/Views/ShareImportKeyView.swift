@@ -58,7 +58,7 @@ struct ShareImportKeyView: View {
                 Task { await viewModel.createInvitation() }
             } label: {
                 HStack {
-                    Text("Check Key & Create Invitation")
+                    Text("Create Invitation")
                     Spacer()
                     if viewModel.state == .working {
                         ProgressView()
@@ -76,7 +76,7 @@ struct ShareImportKeyView: View {
                     .foregroundStyle(.secondary)
             }
         } footer: {
-            Text("The invitation is sent through iCloud and only works for the person you enter. Their Open Cookbook uses this key for imports, billed to you.")
+            Text("Only the person you enter can open it. Their imports are billed to you.")
         }
     }
 }

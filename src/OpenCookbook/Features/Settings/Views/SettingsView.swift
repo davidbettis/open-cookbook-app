@@ -60,7 +60,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Display")
                 } footer: {
-                    Text("Instructions may not be numbered. Turn on to add numbering to all recipes.")
+                    Text("Numbers the steps of recipes that don't number them.")
                 }
 
                 Section {
@@ -70,7 +70,7 @@ struct SettingsView: View {
                         Text("Fraction").tag(AmountDisplayFormat.fraction.rawValue)
                     }
                 } footer: {
-                    Text("Choose how ingredient amounts are displayed. Original shows amounts as written in the recipe file.")
+                    Text("Original shows amounts as written in the recipe.")
                 }
 
                 importRecipeSection
@@ -93,7 +93,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Testing")
                 } footer: {
-                    Text("Add 5 sample recipes in RecipeMD format to your selected folder for testing.")
+                    Text("Adds 5 sample recipes to your recipe folder.")
                 }
                 #endif
 
@@ -185,7 +185,7 @@ struct SettingsView: View {
         } header: {
             Text("Import Recipe")
         } footer: {
-            Text("Open Cookbook uses Claude to import recipes from websites or images. Imports use the newest version of the model you choose.")
+            Text("Open Cookbook uses Claude to import recipes from websites or images.")
         }
     }
 
