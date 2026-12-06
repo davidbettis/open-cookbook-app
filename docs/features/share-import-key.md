@@ -1,6 +1,8 @@
 # PRD: Share an Import Key by QR Code
 
 **Status:** Superseded 2026-12-01. QR delivery was dropped in favor of iCloud sharing; see [../specs/share-import-key-cloudkit.md](../specs/share-import-key-cloudkit.md). Users, problem and goals still apply.
+
+> **As built (2026-12-05):** the owner enters the recipient's Apple email or phone number, and the app creates an iCloud invitation that only that Apple Account can open. The owner sends the link with any app. The recipient taps it, sees who is sharing and who pays, and taps **Add Key**; the key is verified with Anthropic and saved to their Keychain. The owner's app deletes the invitation once it's accepted or expired. There's no QR code, no custom URL scheme, and no name field. Sections 5 onward describe the QR design and are kept for history; the spec is the source of truth.
 **Date:** 2026-11-29
 **Related:** [import-recipes.md](import-recipes.md), [../specs/import.md](../specs/import.md), [../PRD.md](../PRD.md)
 

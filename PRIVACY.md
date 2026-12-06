@@ -5,7 +5,7 @@ layout: base
 
 # Privacy Policy for Open Cookbook
 
-Last updated: 2026-12-01
+Last updated: 2026-12-05
 
 ## No Data Collection by Us
 
@@ -67,6 +67,27 @@ The Import from Website and Import from Photo features both use the Anthropic Cl
 * We do not receive, log, or have access to any data exchanged between your device and Anthropic's servers.
 
 **If you do not use these features**, no data is ever sent to Anthropic or any other third-party AI service.
+
+## Sharing a Claude Key (Optional)
+
+You can share a Claude API key with a friend or family member so they can import recipes, billed to your Anthropic account. This uses Apple's iCloud sharing, and nothing passes through servers we control.
+
+**When you share a key:**
+
+* You enter the email address or phone number the other person uses with Apple. Apple uses it to find their Apple Account and to limit the invitation to that account.
+* The key is saved in your own private iCloud database, end-to-end encrypted, so Apple can't read it. Only the person you invited can open it.
+* You send the invitation link yourself, with Messages, Mail, or any app you choose.
+* Before sharing, Open Cookbook checks the key with Anthropic. That check goes only to Anthropic.
+* Once the person adds the key, or the invitation expires after 7 days, Open Cookbook deletes it from your iCloud the next time it checks.
+* Your device keeps a list of who you've shared with: the email address or phone number you entered, the name on their Apple Account once they accept, the key's last four characters, a one-way fingerprint used to warn you if you share the same key twice, and the dates. It never includes the full key, and it stays on your device.
+
+**When someone shares a key with you:**
+
+* Opening the invitation shows the sharer's name from their iCloud account. Nothing is saved until you choose **Add Key**.
+* The key is checked with Anthropic, then stored in your iOS Keychain like a key you entered yourself.
+* Your imports are billed to the person who shared the key, and they can turn it off at any time in their Anthropic account.
+
+iCloud sharing is subject to [Apple's privacy policy](https://www.apple.com/legal/privacy/). We have no access to shared keys, invitations, or the people you share with.
 
 ## Images in Recipes
 
