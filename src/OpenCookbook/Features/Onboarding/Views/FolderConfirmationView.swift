@@ -18,7 +18,7 @@ struct FolderConfirmationView: View {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 80))
                 .foregroundStyle(.green)
-                .accessibilityLabel("Success checkmark")
+                .accessibilityHidden(true)
 
             Text("Folder Selected")
                 .font(.largeTitle)
@@ -49,8 +49,6 @@ struct FolderConfirmationView: View {
             .buttonStyle(.borderedProminent)
             .padding(.horizontal, 32)
             .padding(.bottom, 48)
-            .accessibilityLabel("Continue button")
-            .accessibilityHint("Proceeds to the main app")
         }
     }
 }

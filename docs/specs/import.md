@@ -69,7 +69,7 @@ Both sources use the same extraction prompt (with minor source-specific preamble
 - [ ] A "+" button at the end of the thumbnail row allows adding more photos (from library or camera)
 - [ ] User taps "Import Recipe" to send all images to Claude in a single API call
 - [ ] Each image is resized individually if needed to stay within API size limits (max 5MB per image after base64 encoding)
-- [ ] Shows loading indicator with "Extracting recipe from photo..." (or "...photos" if multiple) while calling API
+- [ ] Shows loading indicator with "Importing from photo…" (or "Importing from N photos…" if multiple) while calling API
 - [ ] On success, opens RecipeFormView in `.add` mode pre-populated with extracted data
 - [ ] On error, shows alert with error description and retry option
 - [ ] Import is disabled when no API key is configured (shows guidance to visit Settings)
@@ -228,11 +228,11 @@ class ImportRecipeViewModel {
         switch state {
         case .extractingRecipe:
             if source == .website {
-                return "Extracting recipe with Claude..."
+                return "Importing recipe…"
             }
             return selectedImages.count > 1
-                ? "Extracting recipe from \(selectedImages.count) photos..."
-                : "Extracting recipe from photo..."
+                ? "Importing from \(selectedImages.count) photos…"
+                : "Importing from photo…"
         default: return ""
         }
     }
@@ -436,8 +436,8 @@ Identical to the existing website flow — no changes needed:
 - The sheet opens to the source matching the menu item tapped
 
 ### Loading States
-- Website: "Extracting recipe with Claude..."
-- Photo: "Extracting recipe from photo..."
+- Website: "Importing recipe…"
+- Photo: "Importing from photo…"
 - `ProgressView` (indeterminate spinner) shown during extraction
 
 ### Error Handling
@@ -502,7 +502,7 @@ Identical to the existing website flow — no changes needed:
 4. Tap "Camera" and take a photo of a recipe
 5. Verify the photo preview appears in the import sheet
 6. Tap "Import Recipe"
-7. Verify loading state shows "Extracting recipe from photo..."
+7. Verify loading state shows "Importing from photo…"
 8. Verify RecipeFormView opens with pre-populated title, ingredients, and instructions
 9. Verify all form fields are editable
 10. Tap Save and verify recipe is saved successfully
@@ -521,7 +521,7 @@ Identical to the existing website flow — no changes needed:
 3. Tap "Photo Library" and select 2-3 photos of a multi-page recipe
 4. Verify all selected photos appear as thumbnails
 5. Tap "Import Recipe"
-6. Verify loading text says "Extracting recipe from N photos..."
+6. Verify loading text says "Importing from N photos…"
 7. Verify RecipeFormView opens with a single combined recipe
 
 #### TC-081: Add and remove photos before importing
@@ -593,7 +593,7 @@ Identical to the existing website flow — no changes needed:
 2. Tap `+` and select "Import from Website"
 3. Paste a valid recipe URL
 4. Tap "Import Recipe"
-5. Verify loading state shows "Extracting recipe with Claude..."
+5. Verify loading state shows "Importing recipe…"
 6. Verify RecipeFormView opens with pre-populated title, ingredients, and instructions
 7. Verify all form fields are editable
 8. Tap Save and verify recipe is saved successfully

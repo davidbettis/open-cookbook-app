@@ -46,7 +46,7 @@ The key has to reach one person without anyone else who sees the message, link o
   - **Your Keys:** the key list, a **Review Shared Key…** row while an invitation is waiting to be shown, and an **Add Key…** menu with **Enter My Key…** and **Open an Invitation…**.
   - **Shared by You:** a row per invitation, and **Share a Key…**, which opens `ShareImportKeyView` ("Share a Key").
 - [x] AC-A.2: `ShareImportKeyView` starts with setup instructions as plain text, not toggles, since the app can't check them: "In the Claude Console at platform.claude.com:" then "1. Create a workspace for this person.", "2. Set a monthly spending limit on that workspace.", "3. Create a new key in that workspace." The footer warns "Never share your main key."
-- [x] AC-A.3: **Check Key & Create Invitation** is enabled once there's a valid recipient and key, iCloud is available, and nothing is in progress.
+- [x] AC-A.3: **Create Invitation** (the key is checked first) is enabled once there's a valid recipient and key, iCloud is available, and nothing is in progress.
 - [x] AC-A.4: There's no name field on either side. The owner sees the recipient's Apple Account name once they accept, and the recipient sees the owner's iCloud name (Phase 0).
 
 ### Feature B: Owner creates and sends the invitation

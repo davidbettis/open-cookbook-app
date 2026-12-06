@@ -35,7 +35,7 @@ struct AddOwnKeyView: View {
             } header: {
                 Text("API Key")
             } footer: {
-                Text("Get a key at [platform.claude.com/settings/keys](https://platform.claude.com/settings/keys). It's checked with Anthropic before it's saved, and kept in iCloud Keychain so your other devices have it too.")
+                Text("Get a key at [platform.claude.com/settings/keys](https://platform.claude.com/settings/keys). It syncs to your other devices.")
             }
 
             Section {

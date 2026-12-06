@@ -17,7 +17,7 @@ struct WelcomeView: View {
             Image(systemName: "folder.badge.plus")
                 .font(.system(size: 80))
                 .foregroundStyle(.blue)
-                .accessibilityLabel("Folder icon")
+                .accessibilityHidden(true)
 
             Text("Welcome to Open Cookbook")
                 .font(.largeTitle)
@@ -40,8 +40,6 @@ struct WelcomeView: View {
             .buttonStyle(.borderedProminent)
             .padding(.horizontal, 32)
             .padding(.bottom, 48)
-            .accessibilityLabel("Get started button")
-            .accessibilityHint("Proceeds to storage selection")
         }
     }
 }

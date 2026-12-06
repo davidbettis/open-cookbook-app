@@ -15,7 +15,7 @@ struct CloudPermissionErrorView: View {
             Image(systemName: "exclamationmark.icloud")
                 .font(.system(size: 80))
                 .foregroundStyle(.orange)
-                .accessibilityLabel("iCloud warning icon")
+                .accessibilityHidden(true)
 
             Text("iCloud Access Required")
                 .font(.title2)
@@ -37,7 +37,6 @@ struct CloudPermissionErrorView: View {
             .buttonStyle(.borderedProminent)
             .padding(.horizontal, 32)
             .padding(.bottom, 48)
-            .accessibilityLabel("Open Settings button")
             .accessibilityHint("Opens iOS Settings to enable iCloud Drive")
         }
     }

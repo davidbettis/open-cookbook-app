@@ -236,7 +236,7 @@ struct RecipeListView: View {
                     handleImportedRecipe(markdown)
                 }
             }
-            .alert("Parse Error", isPresented: $showErrorAlert, presenting: selectedError) { _ in
+            .alert("Can't Read Recipe", isPresented: $showErrorAlert, presenting: selectedError) { _ in
                 Button("OK") {
                     selectedError = nil
                 }
@@ -607,7 +607,7 @@ struct RecipeLibraryLoadingFullView: View {
                 ProgressView("Loading recipes…")
             }
             if pendingDownloadCount > 0 {
-                Label("Waiting for iCloud to download \(pendingDownloadCount) recipe(s)", systemImage: "icloud.and.arrow.down")
+                Label(pendingDownloadCount == 1 ? "Waiting for iCloud to download 1 recipe" : "Waiting for iCloud to download \(pendingDownloadCount) recipes", systemImage: "icloud.and.arrow.down")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

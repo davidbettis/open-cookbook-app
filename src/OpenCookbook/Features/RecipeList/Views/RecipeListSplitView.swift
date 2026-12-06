@@ -69,7 +69,7 @@ struct RecipeListSplitView: View {
             // Detail pane
             detailContent
         }
-        .alert("Parse Error", isPresented: $showErrorAlert, presenting: selectedError) { _ in
+        .alert("Can't Read Recipe", isPresented: $showErrorAlert, presenting: selectedError) { _ in
             Button("OK") {
                 selectedError = nil
             }

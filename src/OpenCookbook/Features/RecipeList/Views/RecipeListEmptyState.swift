@@ -22,7 +22,7 @@ struct RecipeListEmptyState: View {
                 .fontWeight(.semibold)
                 .foregroundStyle(.primary)
 
-            Text("Add .md recipe files to your selected folder to see them here")
+            Text("Tap + to add a recipe, or put .md files in your recipe folder.")
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -30,7 +30,7 @@ struct RecipeListEmptyState: View {
         }
         .padding()
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("No recipes. Add recipe files to your selected folder to see them here.")
+        .accessibilityLabel("No recipes. Tap Add Recipe to add one, or put .md files in your recipe folder.")
     }
 }
 

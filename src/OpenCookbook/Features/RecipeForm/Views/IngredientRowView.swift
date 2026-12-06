@@ -45,7 +45,6 @@ struct IngredientRowView: View {
                     .textInputAutocapitalization(.never)
                     .focused(focusedField, equals: .name(ingredient.id))
                     .accessibilityLabel("Ingredient name")
-                    .accessibilityHint("Enter the ingredient name")
                     .onSubmit {
                         onTabFromName()
                     }

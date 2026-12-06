@@ -20,7 +20,7 @@ struct KeychainService: Sendable {
             case .saveFailed(let status): return "Keychain save failed: \(status)"
             case .readFailed(let status): return "Keychain read failed: \(status)"
             case .deleteFailed(let status): return "Keychain delete failed: \(status)"
-            case .unexpectedData: return "Unexpected keychain data format"
+            case .unexpectedData: return "Couldn't read the saved key."
             }
         }
     }

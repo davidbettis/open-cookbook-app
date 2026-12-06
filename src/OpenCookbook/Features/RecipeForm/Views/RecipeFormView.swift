@@ -140,7 +140,7 @@ struct RecipeFormView: View {
             } message: {
                 Text("This will delete the instruction group and its contents.")
             }
-            .alert("Recipe Modified Externally", isPresented: $showConflictAlert) {
+            .alert("Recipe Changed Elsewhere", isPresented: $showConflictAlert) {
                 Button("Overwrite", role: .destructive) {
                     Task { await handleSave(forceOverwrite: true) }
                 }
@@ -260,7 +260,6 @@ struct RecipeFormView: View {
                 } label: {
                     Label("Add Ingredient", systemImage: "plus.circle")
                 }
-                .accessibilityHint("Add another ingredient to the list")
 
                 if viewModel.ingredientsHasError {
                     Text(viewModel.validationErrors.first { $0.field == "ingredients" }?.message ?? "")
@@ -303,7 +302,6 @@ struct RecipeFormView: View {
                 } label: {
                     Label("Add Ingredient", systemImage: "plus.circle")
                 }
-                .accessibilityHint("Add another ingredient to this group")
             } header: {
                 HStack {
                     TextField("Group name", text: $group.title)
@@ -337,7 +335,6 @@ struct RecipeFormView: View {
             } label: {
                 Label("Add Ingredient Group", systemImage: "plus.circle.fill")
             }
-            .accessibilityHint("Add a new named ingredient group")
         }
     }
 
@@ -383,7 +380,6 @@ struct RecipeFormView: View {
         Section("Instructions") {
             ExpandableTextEditor(text: $viewModel.instructionGroups[0].text, title: "Instructions", fixedHeight: 150)
                 .accessibilityLabel("Recipe instructions")
-                .accessibilityHint("Enter step-by-step cooking instructions")
         }
 
         // Named Instruction Groups
@@ -427,7 +423,6 @@ struct RecipeFormView: View {
             } label: {
                 Label("Add Instruction Group", systemImage: "plus.circle.fill")
             }
-            .accessibilityHint("Add a new named instruction group")
         }
     }
 
@@ -441,7 +436,7 @@ struct RecipeFormView: View {
             VStack(spacing: 16) {
                 ProgressView()
                     .scaleEffect(1.5)
-                Text("Saving recipe...")
+                Text("Saving recipe…")
                     .font(.headline)
                     .foregroundStyle(.white)
             }
