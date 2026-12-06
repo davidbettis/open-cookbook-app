@@ -2,8 +2,8 @@
 
 **Status**: Implemented; device testing in progress (see the manual matrix)
 **Priority**: P0
-**Supersedes**: the delivery parts of [share-import-key.md](share-import-key.md) (QR codes, scanning, the `opencookbook://` link). Its Feature 7 (key list) and the confirmation screen are kept.
-**PRD Reference**: [docs/features/share-import-key.md](../features/share-import-key.md); target users and goals are unchanged. Delivery changes are recorded under "Why change" below.
+**Builds on**: [share-import-key.md](share-import-key.md) for the key list (Feature 7), the confirmation screen, and the sharer-aware errors (Feature 6).
+**PRD Reference**: [docs/features/share-import-key.md](../features/share-import-key.md)
 **Author**: Claude Code
 **Last Updated**: 2026-12-05
 
@@ -13,29 +13,22 @@ A key owner shares a capped Claude API key with one specific person through **Cl
 
 There's no server of ours. Apple's iCloud stores the record, and both people's own iCloud accounts take part. The key never appears in an image, a URL, or a message body.
 
-### Why change (2026-12-01)
+### Why iCloud sharing
 
-The QR code held the raw key, so anyone who saw or kept a copy of the code had the key. That includes a photo of the screen, a screenshot in someone's Photos or iCloud, or a forwarded message. A custom URL scheme can also be claimed by another app. Hiding the key with a secret built into the app wouldn't help, because the secret can be extracted from the binary. A CloudKit share fixes both problems:
+The key has to reach one person without anyone else who sees the message, link or screen being able to use it. Hiding the key with a secret built into the app wouldn't help, because the secret can be extracted from the binary, and running our own server is out. A CloudKit share meets these constraints:
 
-| | QR code (old) | CloudKit share (new) |
-|---|---|---|
-| Intercepted code or link | Gives away the key | Useless: only the invited Apple Account can open it |
-| Another app claims the link | Possible (custom scheme) | Not possible (Apple routes the share to the app that owns the container) |
-| What the recipient does | Open the Camera or the app, scan, confirm | Tap the link, confirm |
-| Works remotely | Only by sending a picture of the key | Yes, it's designed for this |
-| Owner can cancel before pickup | No | Yes |
+- **An intercepted or forwarded link is useless.** Only the invited Apple Account can open it.
+- **No other app can claim the link.** Apple routes the share to the app that owns the container.
+- **The recipient just taps the link and confirms.** It works remotely, through any app that carries a link.
+- **The owner can cancel before pickup,** and the link stops working once it's used.
+- **The key is end-to-end encrypted** in the owner's own iCloud.
 
-### Kept from the QR design
+### What it builds on
 - **Key list (Feature 7):** `ImportKeyStore`, `ImportKeyEntry`, Add My Key, and migration. The list now lives on the **Claude Keys** screen.
-- **`ConfirmSharedKeyView`** and its view model, with loading and unavailable states.
+- **`ConfirmSharedKeyView`** and its view model.
 - **`.sharedKeyHost()`,** so the confirmation appears over any open sheet.
-- **`SharedKeyCoordinator`,** now holding an incoming share instead of a parsed URL.
+- **`SharedKeyCoordinator`,** which holds the incoming share.
 - **Errors and verification:** `SharedKeyMessages`, `KeyVerifier`, `APIKeyFormat`, and the `AnthropicAPIService` changes (`.usageLimitReached`, `mapError`).
-
-### Removed
-- `QRCodeService`, `QRScannerView`, `AddSharedKeyView`, **Copy Link**, and `ShareCodeSheet`.
-- The `opencookbook://` scheme and `SharedKeyPayload`, replaced by `SharedKeyRecordContents`.
-- Name fields on both sides: names come from iCloud.
 
 ## User Stories
 
@@ -270,7 +263,7 @@ Unit tests use Swift Testing with `FakeKeySharing`, `InMemorySecretStorage` and 
 ## Implementation Phases
 
 0. ~~**Spike.**~~ Done 2026-12-02; see Phase 0 Results.
-1. ~~**Remove the QR delivery.**~~ Done in PR #15.
+1. ~~**Ship the key list on its own.**~~ Done in PR #15.
 2. ~~**CloudKit foundation.**~~ Done.
 3. ~~**Recipient.**~~ Done, plus **Open an Invitation…**.
 4. ~~**Owner.**~~ Done, plus the Claude Keys screen and launch cleanup.
@@ -311,7 +304,7 @@ Unit tests use Swift Testing with `FakeKeySharing`, `InMemorySecretStorage` and 
 2. **Recipient without the app.** What does tapping the link show when Open Cookbook isn't installed? Apple usually offers the App Store, which needs the app to be published. Still to check.
 3. ~~**Mac (Designed for iPad).**~~ **Resolved 2026-12-05:** sending and receiving both work on Mac, so **Share a Key…** stays available there. A link opened from Messages reaches the app; a link opened in a browser (Gmail) goes to iCloud's sign-in page instead, so Mac recipients may need **Open an Invitation…** (AC-C.9). Original question: Do sharing and acceptance work there? If not, hide **Share…** on Mac, and have a Mac recipient open the link on their iPhone or iPad. iCloud Keychain doesn't sync the key list, which is stored per device, so that recipient would need a second invitation for the Mac.
 4. **Participant handles.** The invitation must go to an email address or phone number attached to the recipient's Apple Account. That can be their sign-in email (which needn't be @icloud.com), a verified phone number, or another address they've added. Sending through Messages to their iPhone number usually matches. An address that isn't attached, like an old work email, can't be accepted. How clear is the failure? **Partly resolved:** the owner's screen now says "Use the email or phone number they use with Apple." An unattached phone number gets Apple's verification screen (Phase 0); an unattached email address is still to check.
-5. ~~**Branch plan.**~~ **Decided 2026-12-01:** PR #15 ships only the key list and Add My Key, with the QR delivery removed (Phase 1). iCloud sharing is built on a new branch, `feature/share-import-key-cloudkit`. The QR version is kept on the local branch `archive/share-import-key-qr`, so the confirmation sheet, `.sharedKeyHost()`, the coordinator's host stack, `SharedKeyPayload` and their tests can be restored from it with `git checkout archive/share-import-key-qr -- <path>`.
+5. ~~**Branch plan.**~~ **Decided 2026-12-01:** PR #15 ships only the key list and Add My Key (Phase 1). iCloud sharing is built on `feature/share-import-key-cloudkit`.
 6. **Our own invitation link (shelved 2026-12-05).** Sending `https://davidbettis.com/open-cookbook/invite#<iCloud link>` instead of the bare iCloud link would open the app from more places (a universal link, plus a page with an **Open in Open Cookbook** button using a custom scheme, and an App Store link). It needs `/.well-known/apple-app-site-association` at the domain root and the Associated Domains entitlement, and its behavior on Mac is untested. Shelved in favor of **Open an Invitation…** (AC-C.9); revisit before the App Store release.
 
 ## Risks
