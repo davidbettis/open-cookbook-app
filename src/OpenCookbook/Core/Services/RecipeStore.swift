@@ -530,24 +530,57 @@ class RecipeStore {
         }
     }
 
-    /// Fires a 15-second timer that re-requests iCloud download for any stalled placeholders.
+    /// How often to check whether recipes waiting on iCloud have arrived.
+    static let downloadCheckInterval: Duration = .seconds(2)
+    /// How long to wait before asking iCloud again for recipes that haven't arrived.
+    static let downloadRetryInterval: Duration = .seconds(15)
+
+    /// While recipes wait on iCloud, checks every couple of seconds whether any has
+    /// arrived and reloads when one has. iCloud fills in a file that's already in
+    /// the folder, which doesn't change the folder, so the folder monitor never
+    /// reports it. Every 15 seconds it also asks iCloud again for the rest.
     private func scheduleDownloadStallCheck() {
         downloadStallTask?.cancel()
-        guard !pendingDownloadURLs.isEmpty else { return }
+        let pending = pendingDownloadURLs
+        guard !pending.isEmpty else { return }
 
         downloadStallTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(15))
-            guard !Task.isCancelled else { return }
-            self?.retriggerPendingDownloads()
+            var waited: Duration = .zero
+            while !Task.isCancelled, self != nil {
+                try? await Task.sleep(for: Self.downloadCheckInterval)
+                guard !Task.isCancelled else { return }
+                waited += Self.downloadCheckInterval
+
+                let arrived = await Task.detached {
+                    pending.contains(where: RecipeStore.hasDownloaded)
+                }.value
+                guard !Task.isCancelled else { return }
+
+                if arrived {
+                    // A new task: refreshing cancels this one, and a cancelled
+                    // task would cancel the reload's file reads too.
+                    Task { await self?.refreshRecipes() }
+                    return
+                }
+                if waited >= Self.downloadRetryInterval {
+                    waited = .zero
+                    for url in pending {
+                        try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+                    }
+                }
+            }
         }
     }
 
-    private func retriggerPendingDownloads() {
-        guard !pendingDownloadURLs.isEmpty else { return }
-        for url in pendingDownloadURLs {
-            try? FileManager.default.startDownloadingUbiquitousItem(at: url)
-        }
-        scheduleDownloadStallCheck()
+    /// Whether a recipe that was waiting on iCloud is now on this device: the file
+    /// exists and iCloud no longer reports it as not downloaded.
+    nonisolated static func hasDownloaded(_ url: URL) -> Bool {
+        var url = url
+        url.removeAllCachedResourceValues()
+        guard FileManager.default.fileExists(atPath: url.path) else { return false }
+        let status = try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey])
+            .ubiquitousItemDownloadingStatus
+        return status != .notDownloaded
     }
 }
 
