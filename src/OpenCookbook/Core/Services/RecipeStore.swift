@@ -65,6 +65,9 @@ class RecipeStore {
     /// rather than dropped.
     private var pendingReload = false
 
+    /// The folder the library was loaded from; `nil` until the first load and after `reset()`.
+    private(set) var loadedFolder: URL?
+
     // MARK: - Initialization
 
     init(
@@ -95,10 +98,15 @@ class RecipeStore {
         // this can be called twice for the same folder. A second concurrent pass
         // duplicates every file read for no benefit, so let the first one finish.
         guard !isLoading else { return }
+        // The Recipes tab loads every time it appears, such as when coming back
+        // from Settings. Once a folder is loaded the folder monitor keeps it
+        // current, so loading it again only flashes the progress banner.
+        guard folder != loadedFolder else { return }
 
         isLoading = true
         defer { isLoading = false }
 
+        loadedFolder = folder
         fileMonitor.startMonitoring(folder: folder)
         await reloadFromMonitor()
     }
@@ -129,6 +137,7 @@ class RecipeStore {
         downloadStallTask?.cancel()
         downloadStallTask = nil
         fileMonitor.stopMonitoring()
+        loadedFolder = nil
         recipes = []
         parseErrors = [:]
         recipeCache = [:]
