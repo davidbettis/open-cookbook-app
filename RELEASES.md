@@ -11,6 +11,8 @@
 - Claude keys sync to your other devices with iCloud Keychain, so a key added on one is ready on all of them
 - Choose Haiku, Sonnet or Opus for imports. Imports always use the newest version of that model, with no app update needed
 - Keep recipes in iCloud Drive with one tap: setup and Settings offer an Open Cookbook folder that's on all your devices and shows in Files like Pages or Numbers
+- bug: library could stay on "Loading recipes" after iCloud had finished downloading them, most often on first setup
+- bug: switching back to the Recipes tab flashed the loading banner
 
 1.0.9
 - bug: library could hang on "Loading 0 of N recipes..." at launch, most often on Mac with a large iCloud folder
