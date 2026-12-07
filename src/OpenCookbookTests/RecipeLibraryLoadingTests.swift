@@ -166,6 +166,48 @@ struct RecipeLibraryLoadingTests {
         #expect(store.parseErrors.isEmpty)
     }
 
+    /// The Recipes tab loads on every appear, such as when coming back from
+    /// Settings. A folder that's already loaded shouldn't load again; the
+    /// folder monitor keeps it current.
+    @Test("Loading the folder that's already loaded does nothing")
+    func loadingSameFolderAgainIsSkipped() async throws {
+        let dir = createTestDirectory(fileCount: 2)
+        defer { cleanupTestDirectory(dir) }
+
+        let monitor = RecipeFileMonitor()
+        let store = RecipeStore(fileMonitor: monitor)
+        monitor.onFilesChanged = nil
+        await store.loadRecipes(from: dir)
+        defer { store.reset() }
+        #expect(store.recipes.count == 2)
+
+        // Only a second load would see this file, since the monitor is silenced.
+        try Self.markdown(title: "Added Later")
+            .write(to: dir.appendingPathComponent("later.md"), atomically: true, encoding: .utf8)
+        await store.loadRecipes(from: dir)
+        #expect(store.recipes.count == 2)
+
+        // After a reset, such as switching folders, the folder loads again.
+        store.reset()
+        await store.loadRecipes(from: dir)
+        #expect(store.recipes.count == 3)
+    }
+
+    @Test("Loading a different folder replaces the library")
+    func loadingDifferentFolderLoads() async throws {
+        let first = createTestDirectory(fileCount: 2)
+        let second = createTestDirectory(fileCount: 3)
+        defer { cleanupTestDirectory(first); cleanupTestDirectory(second) }
+
+        let store = RecipeStore()
+        await store.loadRecipes(from: first)
+        defer { store.reset() }
+        await store.loadRecipes(from: second)
+
+        #expect(store.recipes.count == 3)
+        #expect(store.loadedFolder == second)
+    }
+
     // MARK: - Waiting on iCloud
 
     /// iCloud fills in a file that's already in the folder, which doesn't change
