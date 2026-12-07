@@ -165,4 +165,44 @@ struct RecipeLibraryLoadingTests {
         #expect(store.recipes.count == 5)
         #expect(store.parseErrors.isEmpty)
     }
+
+    // MARK: - Waiting on iCloud
+
+    /// iCloud fills in a file that's already in the folder, which doesn't change
+    /// the folder, so the monitor never reports it. The library stayed on
+    /// "Loading recipes" until something else changed the folder.
+    @Test("A recipe waiting on iCloud appears once it arrives, without a folder event")
+    func waitingRecipeAppearsWithoutFolderEvent() async throws {
+        let dir = createTestDirectory()
+        defer { cleanupTestDirectory(dir) }
+        let placeholder = dir.appendingPathComponent(".Soup.md.icloud")
+        try Data().write(to: placeholder)
+
+        let monitor = RecipeFileMonitor()
+        let store = RecipeStore(fileMonitor: monitor)
+        // No folder events, as when iCloud fills in a file in place.
+        monitor.onFilesChanged = nil
+        await store.loadRecipes(from: dir)
+        defer { store.reset() }
+
+        #expect(store.recipes.isEmpty)
+        #expect(store.pendingDownloadCount == 1)
+
+        try FileManager.default.removeItem(at: placeholder)
+        try Self.markdown(title: "Soup")
+            .write(to: dir.appendingPathComponent("Soup.md"), atomically: true, encoding: .utf8)
+
+        let arrived = await waitUntil(timeout: .seconds(8)) { store.recipes.count == 1 }
+        #expect(arrived, "the library never noticed the downloaded recipe")
+        #expect(store.pendingDownloadCount == 0)
+    }
+
+    @Test("A local file counts as downloaded; a missing one doesn't")
+    func hasDownloaded() throws {
+        let dir = createTestDirectory(fileCount: 1)
+        defer { cleanupTestDirectory(dir) }
+
+        #expect(RecipeStore.hasDownloaded(dir.appendingPathComponent("recipe-0.md")))
+        #expect(!RecipeStore.hasDownloaded(dir.appendingPathComponent("missing.md")))
+    }
 }
