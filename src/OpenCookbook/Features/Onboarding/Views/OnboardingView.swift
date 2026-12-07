@@ -11,7 +11,8 @@ import SwiftUI
 enum OnboardingStep {
     case welcome
     case storageSelection
-    case confirmation
+    /// A folder is chosen; the app replaces onboarding with the library.
+    case done
 }
 
 /// ViewModel for managing onboarding state and logic
@@ -21,6 +22,7 @@ final class OnboardingViewModel {
     var selectedFolderURL: URL?
     var showPicker = false
     var errorMessage: String?
+    var isCreatingFolder = false
 
     let folderManager: FolderManager
 
@@ -36,9 +38,49 @@ final class OnboardingViewModel {
         do {
             let url = try folderManager.createDefaultLocalFolder()
             selectedFolderURL = url
-            currentStep = .confirmation
+            currentStep = .done
         } catch {
-            errorMessage = "Could not create folder. Please check available storage and try again."
+            errorMessage = FolderError.folderCreationFailed.errorDescription
+        }
+    }
+
+    /// iCloud is off and the person was asked to turn it on.
+    var showiCloudOff = false
+    /// The person went to the Settings app to turn on iCloud; finish when they return.
+    private var isWaitingForiCloud = false
+
+    @MainActor
+    func selectiCloudFolder() async {
+        isCreatingFolder = true
+        defer { isCreatingFolder = false }
+        do {
+            selectedFolderURL = try await folderManager.createDefaultiCloudFolder()
+            currentStep = .done
+        } catch FolderError.iCloudUnavailable {
+            showiCloudOff = true
+        } catch {
+            errorMessage = (error as? FolderError)?.errorDescription
+                ?? "Couldn't set up the Open Cookbook folder in iCloud Drive. Try again, or use a folder on this device."
+        }
+    }
+
+    /// Opens the Settings app, where the person can sign in to iCloud.
+    @MainActor
+    func openSettingsForiCloud() {
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        isWaitingForiCloud = true
+        UIApplication.shared.open(url)
+    }
+
+    /// Back from the Settings app: finish setting up iCloud if it's on now.
+    @MainActor
+    func returnedToApp() async {
+        guard isWaitingForiCloud, currentStep == .storageSelection else { return }
+        isWaitingForiCloud = false
+        // Finish if iCloud is on now; if not, stay quiet rather than ask again.
+        if let url = try? await folderManager.createDefaultiCloudFolder() {
+            selectedFolderURL = url
+            currentStep = .done
         }
     }
 
@@ -50,9 +92,9 @@ final class OnboardingViewModel {
         do {
             try folderManager.saveFolder(url)
             selectedFolderURL = url
-            currentStep = .confirmation
+            currentStep = .done
         } catch {
-            errorMessage = "Failed to save folder: \(error.localizedDescription)"
+            errorMessage = "Couldn't use this folder. Choose another one."
         }
     }
 
@@ -61,15 +103,16 @@ final class OnboardingViewModel {
     }
 }
 
-/// Main onboarding view coordinating the welcome → picker → confirmation flow
+/// Main onboarding view coordinating the welcome → storage choice flow
 struct OnboardingView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @State private var viewModel: OnboardingViewModel
-    var onComplete: () -> Void
-
-    init(folderManager: FolderManager, onComplete: @escaping () -> Void) {
+    init(folderManager: FolderManager) {
         self.viewModel = OnboardingViewModel(folderManager: folderManager)
-        self.onComplete = onComplete
     }
+
+    /// Where to turn on iCloud. Apps can't open the iCloud screen itself, only the Settings app.
+    static let iCloudOffMessage = "Open Settings, go back to the main Settings screen, then tap your name › iCloud to sign in and turn on iCloud Drive."
 
     var body: some View {
         Group {
@@ -79,17 +122,14 @@ struct OnboardingView: View {
 
             case .storageSelection:
                 StorageSelectionView(
+                    isWorking: viewModel.isCreatingFolder,
+                    onSelectiCloud: { Task { await viewModel.selectiCloudFolder() } },
                     onSelectLocal: viewModel.selectDefaultLocalFolder,
                     onSelectCustom: viewModel.selectCustomFolder
                 )
 
-            case .confirmation:
-                if let url = viewModel.selectedFolderURL {
-                    FolderConfirmationView(
-                        folderURL: url,
-                        onContinue: onComplete
-                    )
-                }
+            case .done:
+                EmptyView()
             }
         }
         .sheet(isPresented: $viewModel.showPicker) {
@@ -99,7 +139,16 @@ struct OnboardingView: View {
                 onCancel: viewModel.handleCancelled
             )
         }
-        .alert("Error", isPresented: .constant(viewModel.errorMessage != nil)) {
+        .alert("Turn On iCloud Drive", isPresented: $viewModel.showiCloudOff) {
+            Button("Open Settings") { viewModel.openSettingsForiCloud() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(Self.iCloudOffMessage)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await viewModel.returnedToApp() } }
+        }
+        .alert("Couldn't Use This Folder", isPresented: .constant(viewModel.errorMessage != nil)) {
             Button("OK") {
                 viewModel.errorMessage = nil
             }
@@ -112,10 +161,5 @@ struct OnboardingView: View {
 }
 
 #Preview {
-    OnboardingView(
-        folderManager: FolderManager(),
-        onComplete: {
-            print("Onboarding complete")
-        }
-    )
+    OnboardingView(folderManager: FolderManager())
 }

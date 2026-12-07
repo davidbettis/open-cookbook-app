@@ -25,14 +25,14 @@ struct OnboardingViewModelTests {
         #expect(viewModel.currentStep == .storageSelection)
     }
 
-    @Test func selectDefaultLocalFolderMovesToConfirmation() {
+    @Test func selectDefaultLocalFolderFinishes() {
         UserDefaults.standard.removeObject(forKey: "selectedFolderBookmark")
         let folderManager = FolderManager()
         let viewModel = OnboardingViewModel(folderManager: folderManager)
 
         viewModel.selectDefaultLocalFolder()
 
-        #expect(viewModel.currentStep == .confirmation)
+        #expect(viewModel.currentStep == .done)
         #expect(viewModel.selectedFolderURL != nil)
         #expect(viewModel.selectedFolderURL?.lastPathComponent == "Recipes")
 
@@ -56,5 +56,35 @@ struct OnboardingViewModelTests {
         viewModel.handleCancelled()
 
         #expect(viewModel.currentStep == .storageSelection)
+    }
+
+    @MainActor
+    @Test func iCloudOffAsksToTurnItOn() async {
+        UserDefaults.standard.removeObject(forKey: "selectedFolderBookmark")
+        let folderManager = FolderManager()
+        let viewModel = OnboardingViewModel(folderManager: folderManager)
+        viewModel.proceedToStorageSelection()
+
+        await viewModel.selectiCloudFolder()
+        // Only meaningful where iCloud Drive is off, as on a fresh simulator.
+        guard viewModel.currentStep != .done else {
+            folderManager.clearSavedFolder()
+            return
+        }
+
+        #expect(viewModel.showiCloudOff)
+        #expect(viewModel.errorMessage == nil)
+        #expect(viewModel.currentStep == .storageSelection)
+    }
+
+    @MainActor
+    @Test func returningWithoutAskingDoesNothing() async {
+        let viewModel = OnboardingViewModel(folderManager: FolderManager())
+        viewModel.proceedToStorageSelection()
+
+        await viewModel.returnedToApp()
+
+        #expect(viewModel.currentStep == .storageSelection)
+        #expect(!viewModel.showiCloudOff)
     }
 }

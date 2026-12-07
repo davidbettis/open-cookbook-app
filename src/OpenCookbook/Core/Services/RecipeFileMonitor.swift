@@ -92,13 +92,11 @@ class RecipeFileMonitor {
                 let contents = try FileManager.default.contentsOfDirectory(
                     at: folder,
                     includingPropertiesForKeys: [.isRegularFileKey],
-                    options: [.skipsHiddenFiles]
+                    options: []
                 )
 
                 // Filter for .md files and sort by name
-                fileURLs = contents
-                    .filter { $0.pathExtension.lowercased() == "md" }
-                    .sorted { $0.lastPathComponent < $1.lastPathComponent }
+                fileURLs = Self.recipeURLs(in: contents)
 
                 return fileURLs
             } catch {
@@ -109,6 +107,23 @@ class RecipeFileMonitor {
                 return []
             }
         }
+    }
+
+    /// The .md files in a folder listing, sorted by name. A recipe iCloud hasn't
+    /// downloaded yet can appear as a hidden placeholder, ".Name.md.icloud"; it's
+    /// listed as "Name.md" so the store can ask iCloud for it.
+    nonisolated static func recipeURLs(in contents: [URL]) -> [URL] {
+        let urls = contents.compactMap { url -> URL? in
+            let name = url.lastPathComponent
+            if name.hasPrefix("."), name.hasSuffix(".icloud") {
+                let realName = String(name.dropFirst().dropLast(".icloud".count))
+                guard (realName as NSString).pathExtension.lowercased() == "md" else { return nil }
+                return url.deletingLastPathComponent().appendingPathComponent(realName)
+            }
+            guard !name.hasPrefix("."), url.pathExtension.lowercased() == "md" else { return nil }
+            return url
+        }
+        return Array(Set(urls)).sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 
     // MARK: - Private Methods

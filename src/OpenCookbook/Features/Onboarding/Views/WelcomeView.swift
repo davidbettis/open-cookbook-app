@@ -24,7 +24,7 @@ struct WelcomeView: View {
                 .bold()
                 .multilineTextAlignment(.center)
 
-            Text("Open Cookbook stores your recipes in a folder on your device or in iCloud Drive. Your data stays under your control.")
+            Text("Your recipes are saved as text files in a folder you choose, so other apps can open them too.")
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

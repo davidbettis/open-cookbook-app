@@ -461,8 +461,11 @@ class RecipeStore {
                     let attrs = try? FileManager.default.attributesOfItem(atPath: url.path)
                     let modDate = attrs?[.modificationDate] as? Date
 
+                    // Not downloaded: either a placeholder under the real name, or only
+                    // a hidden ".Name.md.icloud" placeholder, so no file at this path yet.
                     let resourceValues = try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey])
-                    if resourceValues?.ubiquitousItemDownloadingStatus == .notDownloaded {
+                    if resourceValues?.ubiquitousItemDownloadingStatus == .notDownloaded
+                        || !FileManager.default.fileExists(atPath: url.path) {
                         return (url, modDate, .placeholder)
                     }
 
