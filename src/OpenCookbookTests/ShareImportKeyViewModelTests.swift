@@ -102,6 +102,7 @@ struct ShareImportKeyViewModelTests {
         #expect(entry.status == .waiting)
         #expect(entry.maskedKey == APIKeyFormat.masked(Self.key))
         #expect(entry.expiresAt == Self.now.addingTimeInterval(CloudKitKeySharing.invitationLifetime))
+        #expect(entry.shareURL == share.url)
         let stored = try #require(defaults.data(forKey: KeyShareLog.defaultsKey))
         #expect(!String(decoding: stored, as: UTF8.self).contains(Self.key))
     }

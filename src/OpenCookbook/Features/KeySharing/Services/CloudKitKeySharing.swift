@@ -173,7 +173,8 @@ extension CloudKitKeySharing: KeySharing {
                 recordName: root.recordID.recordName,
                 shareRecordName: shareID.recordName,
                 expiresAt: root[Field.expiresAt] as? Date,
-                invitees: shares[shareID].map(Self.invitees) ?? []
+                invitees: shares[shareID].map(Self.invitees) ?? [],
+                url: shares[shareID]?.url
             )
         }
     }

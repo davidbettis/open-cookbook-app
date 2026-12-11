@@ -173,7 +173,8 @@ final class ShareImportKeyViewModel {
             fingerprint: ImportKeyStore.fingerprint(of: key),
             createdAt: createdAt,
             expiresAt: createdAt.addingTimeInterval(CloudKitKeySharing.invitationLifetime),
-            status: .waiting
+            status: .waiting,
+            shareURL: created.url
         ))
         // The invitation exists now even if the owner edited the form meanwhile,
         // so it's always shown: otherwise it would wait unseen until it expires.

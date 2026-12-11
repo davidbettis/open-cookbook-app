@@ -66,6 +66,8 @@ struct OutgoingShare: Sendable, Equatable {
     let shareRecordName: String
     let expiresAt: Date?
     let invitees: [Invitee]
+    /// The invitation link, when iCloud returned the share itself.
+    var url: URL? = nil
 
     /// The invited person, once they've accepted.
     var acceptedInvitee: Invitee? {

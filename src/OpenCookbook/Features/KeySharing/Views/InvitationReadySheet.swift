@@ -12,6 +12,9 @@ struct InvitationReadySheet: View {
     let share: CreatedShareItem
     let recipient: String
     let onDone: () -> Void
+    /// When the link stops working. The record's own date is set when it's saved, moments earlier.
+    @State private var expiresAt = Date().addingTimeInterval(CloudKitKeySharing.invitationLifetime)
+    @State private var showQRCode = false
 
     var body: some View {
         NavigationStack {
@@ -30,13 +33,22 @@ struct InvitationReadySheet: View {
 
                 ShareLink(
                     item: share.share.url,
-                    subject: Text("Recipe import in Open Cookbook"),
-                    message: Text("I've shared recipe import in Open Cookbook with you. Open this link on your iPhone, iPad, or Mac with Open Cookbook installed. If it opens a web page instead, copy the link, then in Open Cookbook go to Settings → Claude Keys → Add Key → Open an Invitation.")
+                    subject: Text(InvitationMessage.subject),
+                    message: Text(InvitationMessage.body)
                 ) {
                     Label("Send Link…", systemImage: "paperplane")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+
+                Button {
+                    showQRCode = true
+                } label: {
+                    Label("Show QR Code", systemImage: "qrcode")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
                 .controlSize(.large)
             }
             .padding()
@@ -50,6 +62,15 @@ struct InvitationReadySheet: View {
                 }
             }
         }
+        .sheet(isPresented: $showQRCode) {
+            InvitationQRSheet(url: share.share.url, recipient: recipient, expiresAt: expiresAt)
+        }
         .sharedKeyHost()
     }
+}
+
+/// The text sent with an invitation link, the first time and when it's sent again.
+enum InvitationMessage {
+    static let subject = "Recipe import in Open Cookbook"
+    static let body = "I've shared recipe import in Open Cookbook with you. Open this link on your iPhone, iPad, or Mac with Open Cookbook installed. If it opens a web page instead, copy the link, then in Open Cookbook go to Settings → Claude Keys → Add Key → Open an Invitation."
 }
