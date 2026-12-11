@@ -10,7 +10,7 @@ import Foundation
 enum RecipeSortOrder: String, CaseIterable, Identifiable {
     case name
     case recentlyViewed
-    case recentlyCreated
+    case recentlyEdited
 
     static let defaultsKey = "librarySortOrder"
 
@@ -20,12 +20,12 @@ enum RecipeSortOrder: String, CaseIterable, Identifiable {
         switch self {
         case .name: return "Name"
         case .recentlyViewed: return "Recently Viewed"
-        case .recentlyCreated: return "Recently Created"
+        case .recentlyEdited: return "Recently Edited"
         }
     }
 
     /// The recipes in this order. Newest first for the date orders; recipes with
-    /// no date (never viewed, or the date is unknown) come last, by name.
+    /// no date (never viewed, or the date couldn't be read) come last, by name.
     func sorted(_ recipes: [RecipeFile], lastViewed: (RecipeFile) -> Date?) -> [RecipeFile] {
         let byName: (RecipeFile, RecipeFile) -> Bool = {
             $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
@@ -35,8 +35,10 @@ enum RecipeSortOrder: String, CaseIterable, Identifiable {
             return recipes.sorted(by: byName)
         case .recentlyViewed:
             return Self.newestFirst(recipes, date: lastViewed, tieBreak: byName)
-        case .recentlyCreated:
-            return Self.newestFirst(recipes, date: \.fileCreatedDate, tieBreak: byName)
+        case .recentlyEdited:
+            // The file's modification date: set by any edit, here, on another
+            // device or in another app. A new recipe counts as just edited.
+            return Self.newestFirst(recipes, date: \.fileModifiedDate, tieBreak: byName)
         }
     }
 

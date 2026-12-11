@@ -12,18 +12,18 @@ import RecipeMD
 struct RecipeSortTests {
     static let now = Date(timeIntervalSince1970: 1_800_000_000)
 
-    static func recipe(_ title: String, created: Date? = nil) -> RecipeFile {
+    static func recipe(_ title: String, edited: Date? = nil) -> RecipeFile {
         RecipeFile(
             filePath: URL(fileURLWithPath: "/tmp/\(title.lowercased()).md"),
             recipe: Recipe(title: title),
-            fileCreatedDate: created
+            fileModifiedDate: edited
         )
     }
 
-    let apple = recipe("Apple pie", created: now.addingTimeInterval(-300))
-    let bread = recipe("Bread", created: now.addingTimeInterval(-100))
-    let curry = recipe("Curry", created: nil)
-    let dal = recipe("Dal", created: now.addingTimeInterval(-200))
+    let apple = recipe("Apple pie", edited: now.addingTimeInterval(-300))
+    let bread = recipe("Bread", edited: now.addingTimeInterval(-100))
+    let curry = recipe("Curry", edited: nil)
+    let dal = recipe("Dal", edited: now.addingTimeInterval(-200))
 
     var all: [RecipeFile] { [dal, curry, bread, apple] }
 
@@ -33,9 +33,9 @@ struct RecipeSortTests {
         #expect(sorted.map(\.title) == ["Apple pie", "avocado toast", "Bread", "Curry", "Dal"])
     }
 
-    @Test("Recently Created puts the newest first and unknown dates last")
-    func byCreated() {
-        let sorted = RecipeSortOrder.recentlyCreated.sorted(all, lastViewed: { _ in nil })
+    @Test("Recently Edited puts the newest first and unknown dates last")
+    func byEdited() {
+        let sorted = RecipeSortOrder.recentlyEdited.sorted(all, lastViewed: { _ in nil })
         #expect(sorted.map(\.title) == ["Bread", "Dal", "Apple pie", "Curry"])
     }
 
@@ -77,37 +77,10 @@ struct RecipeSortTests {
         let viewModel = RecipeListViewModel(recipeStore: store, defaults: defaults, viewHistory: RecipeViewHistory(defaults: InMemoryDefaults()))
         #expect(viewModel.sortOrder == .name)
 
-        viewModel.sortOrder = .recentlyCreated
+        viewModel.sortOrder = .recentlyEdited
         #expect(viewModel.displayedRecipes.first?.title == "Bread")
 
         let reopened = RecipeListViewModel(recipeStore: store, defaults: defaults, viewHistory: RecipeViewHistory(defaults: InMemoryDefaults()))
-        #expect(reopened.sortOrder == .recentlyCreated)
-    }
-
-    @Test("Editing a recipe keeps its creation date")
-    func editKeepsCreationDate() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("RecipeSortTests_\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let file = folder.appendingPathComponent("soup.md")
-        try "# Soup\n\n---\n\n- broth\n\n---\n".write(to: file, atomically: true, encoding: .utf8)
-        let created = Date(timeIntervalSince1970: 1_700_000_000)
-        try FileManager.default.setAttributes([.creationDate: created], ofItemAtPath: file.path)
-
-        let store = RecipeStore()
-        defer { store.reset() }
-        await store.loadRecipes(from: folder)
-        let loaded = try #require(store.recipes.first)
-        #expect(loaded.fileCreatedDate == created)
-
-        var edited = loaded
-        edited.recipe.title = "Soup, edited"
-        let saved = try await store.updateRecipe(edited)
-        #expect(saved.fileCreatedDate == created)
-
-        // Bulk tag edits rewrite the file too.
-        _ = store.bulkAddTags(["dinner"], to: [saved.id])
-        let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
-        #expect(attributes[.creationDate] as? Date == created)
+        #expect(reopened.sortOrder == .recentlyEdited)
     }
 }
