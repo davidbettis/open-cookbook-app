@@ -7,6 +7,7 @@
 - Keep several Claude keys on their own Settings screen, pick which one imports use, and sync them with iCloud Keychain
 - New keys are checked before they're saved, and import errors say when a key is invalid or has hit its spending limit
 - See who you've shared with, and resend, show or cancel invitations before they expire
+- Sort the library by name, recently viewed or recently edited
 - bug: library could stay on "Loading recipes" after iCloud finished downloading
 - bug: switching to the Recipes tab flashed the loading banner
 - bug: adding or removing tags on several recipes could undo edits made on another device, or bring back a deleted recipe

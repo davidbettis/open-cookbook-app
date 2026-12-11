@@ -165,6 +165,7 @@ struct RecipeDetailView: View {
             #endif
         }
         .task(id: recipeFile.id) {
+            RecipeViewHistory.shared.recordView(of: recipeFile)
             // Reset state when recipe changes
             markdownContent = nil
             loadError = nil
