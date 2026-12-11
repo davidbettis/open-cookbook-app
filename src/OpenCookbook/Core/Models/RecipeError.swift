@@ -38,6 +38,8 @@ enum RecipeWriteError: LocalizedError {
     case writeError(underlying: Error)
     case serializationError
     case fileModifiedExternally
+    /// The file was deleted, for example on another device.
+    case fileNotFound
 
     var errorDescription: String? {
         switch self {
@@ -51,6 +53,8 @@ enum RecipeWriteError: LocalizedError {
             return "Failed to convert recipe to markdown format."
         case .fileModifiedExternally:
             return "This recipe was modified outside the app since you started editing."
+        case .fileNotFound:
+            return "This recipe was deleted outside the app."
         }
     }
 }

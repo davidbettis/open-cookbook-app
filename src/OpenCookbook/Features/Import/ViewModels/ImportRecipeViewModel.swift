@@ -94,7 +94,7 @@ class ImportRecipeViewModel {
     #if canImport(UIKit)
     func addImage(_ image: UIImage) {
         guard canAddMorePhotos else { return }
-        if let data = Self.resizeImageIfNeeded(image) {
+        if let data = Self.preparedForUpload(image) {
             selectedImages.append((data: data, mediaType: "image/jpeg"))
         }
     }
@@ -210,27 +210,26 @@ class ImportRecipeViewModel {
     // MARK: - Image Resizing
 
     #if canImport(UIKit)
-    /// Resize a UIImage to fit within maxBytes when JPEG-encoded.
-    /// The API limit is ~5MB for base64-encoded data; default maxBytes accounts for 33% base64 expansion.
-    static func resizeImageIfNeeded(_ image: UIImage, maxBytes: Int = 3_750_000) -> Data? {
-        // Try compression first, stepping down quality
-        var quality: CGFloat = 0.8
-        while quality > 0.1 {
-            if let data = image.jpegData(compressionQuality: quality),
-               data.count <= maxBytes {
-                return data
-            }
-            quality -= 0.1
-        }
+    /// Longest side sent to Claude, in pixels. Claude scales larger images down to
+    /// about this size anyway, so bigger photos only cost upload time, and photos
+    /// over 8000 px are rejected outright.
+    static let maxUploadDimension: CGFloat = 1568
 
-        // If still too large, scale down dimensions and retry
-        let scale: CGFloat = 0.5
-        let newSize = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-        let renderer = UIGraphicsImageRenderer(size: newSize)
-        let resized = renderer.image { _ in
+    /// The photo as JPEG, scaled so its longest side is at most `maxUploadDimension`.
+    /// One scale and one encode, which keeps the main thread responsive.
+    static func preparedForUpload(_ image: UIImage) -> Data? {
+        let pixelSize = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
+        let longest = max(pixelSize.width, pixelSize.height)
+        guard longest > 0 else { return nil }
+        let factor = min(1, maxUploadDimension / longest)
+        let newSize = CGSize(width: (pixelSize.width * factor).rounded(), height: (pixelSize.height * factor).rounded())
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let resized = UIGraphicsImageRenderer(size: newSize, format: format).image { _ in
             image.draw(in: CGRect(origin: .zero, size: newSize))
         }
-        return resized.jpegData(compressionQuality: 0.7)
+        return resized.jpegData(compressionQuality: 0.8)
     }
     #endif
 

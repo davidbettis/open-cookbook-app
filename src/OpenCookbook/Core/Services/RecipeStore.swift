@@ -168,7 +168,7 @@ class RecipeStore {
                 id: recipeFile.id,
                 filePath: fileURL,
                 recipe: recipeFile.recipe,
-                fileModifiedDate: Date()
+                fileModifiedDate: Self.modificationDate(of: fileURL)
             )
 
             insertInStore(savedRecipeFile)
@@ -198,7 +198,7 @@ class RecipeStore {
                 id: recipeFile.id,
                 filePath: fileURL,
                 recipe: reparsed.recipe,
-                fileModifiedDate: Date()
+                fileModifiedDate: reparsed.fileModifiedDate
             )
 
             replaceInStore(updatedRecipeFile)
@@ -248,7 +248,7 @@ class RecipeStore {
                 id: originalID,
                 filePath: filePath,
                 recipe: reparsed.recipe,
-                fileModifiedDate: Date()
+                fileModifiedDate: reparsed.fileModifiedDate
             )
 
             replaceInStore(updatedRecipeFile)
@@ -319,6 +319,22 @@ class RecipeStore {
         bulkModifyTags(for: recipeIDs) { existingTags in
             existingTags = existingTags.filter { !tags.contains($0) }
         }
+    }
+
+    // MARK: - Changes on Disk
+
+    /// The file's modification date on disk, or nil if it can't be read.
+    nonisolated static func modificationDate(of url: URL) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+    }
+
+    /// Whether the file changed on disk since this copy was read or written,
+    /// for example on another device. False if the file is gone or its date is unknown.
+    nonisolated static func hasChangedOnDisk(_ recipeFile: RecipeFile) -> Bool {
+        guard let known = recipeFile.fileModifiedDate,
+              let current = modificationDate(of: recipeFile.filePath) else { return false }
+        // Some file systems round dates, so allow a little slack.
+        return abs(current.timeIntervalSince(known)) > 1.0
     }
 
     // MARK: - Private Helpers
@@ -393,11 +409,19 @@ class RecipeStore {
             do {
                 var updated = recipeFile
                 mutation(&updated.recipe.tags)
-                updated.fileModifiedDate = Date()
 
                 try recipeFile.filePath.withSecurityScopedAccess {
+                    // The copy in memory may be out of date: changed or deleted on
+                    // another device since it loaded. Writing it would undo that.
+                    guard FileManager.default.fileExists(atPath: recipeFile.filePath.path) else {
+                        throw RecipeWriteError.fileNotFound
+                    }
+                    guard !Self.hasChangedOnDisk(recipeFile) else {
+                        throw RecipeWriteError.fileModifiedExternally
+                    }
                     let markdown = serializer.serialize(updated)
                     try markdown.write(to: recipeFile.filePath, atomically: true, encoding: .utf8)
+                    updated.fileModifiedDate = Self.modificationDate(of: recipeFile.filePath)
                 }
 
                 recipes[index] = updated

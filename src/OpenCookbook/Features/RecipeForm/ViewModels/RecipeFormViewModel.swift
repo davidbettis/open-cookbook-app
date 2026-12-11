@@ -135,11 +135,6 @@ struct EditableIngredientGroup: Identifiable {
         self.title = title
         self.ingredients = ingredients
     }
-
-    /// Check if this group has at least one valid ingredient
-    var hasValidIngredients: Bool {
-        ingredients.contains { $0.isValid }
-    }
 }
 
 /// Represents an editable instruction group in the form
@@ -572,19 +567,9 @@ class RecipeFormViewModel: Identifiable {
     /// Check if the file was modified externally since we loaded it
     /// - Returns: true if the file was modified externally
     func checkForExternalModification() -> Bool {
-        guard case .edit(let originalFile) = mode,
-              let originalDate = originalFile.fileModifiedDate else {
-            return false
-        }
-
-        let fileURL = originalFile.filePath
-
-        return fileURL.withSecurityScopedAccess {
-            guard let attributes = try? FileManager.default.attributesOfItem(atPath: fileURL.path),
-                  let currentDate = attributes[.modificationDate] as? Date else {
-                return false
-            }
-            return abs(currentDate.timeIntervalSince(originalDate)) > 1.0
+        guard case .edit(let originalFile) = mode else { return false }
+        return originalFile.filePath.withSecurityScopedAccess {
+            RecipeStore.hasChangedOnDisk(originalFile)
         }
     }
 

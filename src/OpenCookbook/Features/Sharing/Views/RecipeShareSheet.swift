@@ -18,8 +18,6 @@ final class RecipeActivitySource: NSObject, UIActivityItemSource {
     let markdown: String
     let fileURL: URL
 
-    private static let promoMessage = "\n\nCheck out Open Cookbook to build a free recipe library.\nhttps://apps.apple.com/app/open-cookbook/id6740043751"
-
     /// Activity types that work better with inline text than file attachments
     private static let textActivityTypes: Set<UIActivity.ActivityType> = [
         .message,

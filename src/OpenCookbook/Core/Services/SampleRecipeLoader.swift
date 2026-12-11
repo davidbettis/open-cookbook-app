@@ -89,27 +89,4 @@ class SampleRecipeLoader {
 
         return copiedFiles
     }
-
-    /// Get a temporary directory for sample recipes
-    /// - Returns: URL for a temporary directory to store sample recipes
-    static func createTemporarySampleDirectory() throws -> URL {
-        let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("OpenCookbook-SampleRecipes")
-            .appendingPathComponent(UUID().uuidString)
-
-        try FileManager.default.createDirectory(
-            at: tempDir,
-            withIntermediateDirectories: true
-        )
-
-        return tempDir
-    }
-
-    /// Load sample recipes into a temporary directory and return the directory URL
-    /// - Returns: URL of the temporary directory containing sample recipes
-    nonisolated static func loadSampleRecipesIntoTempDirectory() throws -> URL {
-        let tempDir = try createTemporarySampleDirectory()
-        _ = try copySampleRecipes(to: tempDir)
-        return tempDir
-    }
 }

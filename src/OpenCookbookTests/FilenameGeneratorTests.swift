@@ -140,4 +140,15 @@ struct FilenameGeneratorTests {
         // Compare paths instead of URLs to avoid trailing slash issues
         #expect(url.deletingLastPathComponent().path == tempDir.path)
     }
+
+    @Test("A recipe iCloud hasn't downloaded yet keeps its name")
+    func placeholderNameIsTaken() throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("FilenameGeneratorTests_\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data().write(to: folder.appendingPathComponent(".pancakes.md.icloud"))
+
+        #expect(try FilenameGenerator().generateFilename(for: "Pancakes", in: folder) == "pancakes-1.md")
+    }
 }

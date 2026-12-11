@@ -19,13 +19,13 @@ enum FolderError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .folderNotFound:
-            return "The selected folder could not be found. It may have been deleted or moved."
+            return "Couldn't find your recipe folder. If it's on a drive or in iCloud Drive, make sure it's available, then try again. Or choose another folder."
         case .permissionDenied:
             return "Permission denied to access the folder. Please check your iCloud Drive settings."
         case .iCloudUnavailable:
             return "iCloud Drive is off. In the Settings app, sign in to iCloud and turn on iCloud Drive, then try again."
         case .invalidBookmark:
-            return "The saved folder reference is invalid. Please select a folder again."
+            return "Couldn't open your recipe folder. If it's on a drive or in iCloud Drive, make sure it's available, then try again. Or choose another folder."
         case .folderCreationFailed:
             return "Couldn't create the folder. Free up some space, then try again."
         }
@@ -215,9 +215,12 @@ final class FolderManager {
             var isDirectory: ObjCBool = false
             guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory),
                   isDirectory.boolValue else {
-                // Folder no longer exists, clear the bookmark
-                stopAccessingFolder()
-                clearSavedFolder()
+                // Keep the bookmark: the folder may only be unavailable for now, such
+                // as on a drive that isn't connected. Choosing a new folder replaces it.
+                if isAccessingSecurityScopedResource {
+                    url.stopAccessingSecurityScopedResource()
+                    isAccessingSecurityScopedResource = false
+                }
                 throw FolderError.folderNotFound
             }
 
@@ -233,8 +236,7 @@ final class FolderManager {
             // Re-throw our custom errors
             throw error
         } catch {
-            // Invalid bookmark data, clear it
-            clearSavedFolder()
+            // Kept for the same reason: resolving can fail while the folder is unavailable.
             throw FolderError.invalidBookmark
         }
     }

@@ -23,6 +23,10 @@ class AnthropicAPIService {
         case usageLimitReached(message: String)
         /// Claude declined the request.
         case refused
+        /// Claude hit the length limit, so the recipe would be cut off.
+        case tooLong
+        /// Claude paused fetching the page more times than the app will continue it.
+        case incomplete
 
         var errorDescription: String? {
             switch self {
@@ -41,6 +45,8 @@ class AnthropicAPIService {
             case .usageLimitReached:
                 return "Your Anthropic account has reached its usage or credit limit. Check your plan in the Claude Console."
             case .refused: return "Claude declined to import this. Try a different page or photo."
+            case .tooLong: return "This recipe is too long to import in one go. Try a page with just the recipe, or fewer photos."
+            case .incomplete: return "Claude didn't finish reading the page. Try again."
             }
         }
 
@@ -56,6 +62,8 @@ class AnthropicAPIService {
             case (.imageTooLarge, .imageTooLarge): return true
             case (.usageLimitReached, .usageLimitReached): return true
             case (.refused, .refused): return true
+            case (.tooLong, .tooLong): return true
+            case (.incomplete, .incomplete): return true
             default: return false
             }
         }
@@ -285,16 +293,43 @@ class AnthropicAPIService {
 
     // MARK: - Private
 
+    /// How many times a paused turn is continued before giving up. Server tools
+    /// such as web fetch can pause a long turn (`stop_reason` "pause_turn").
+    static let maxContinuations = 2
+
     /// Shared response parsing for both website and photo extraction.
     private func extractRecipeFromResponse(apiKey: String, body: [String: Any]) async throws(APIError) -> String {
-        let data = try await sendRequest(apiKey: apiKey, body: body)
-
-        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw .decodingError
+        var body = body
+        for _ in 0...Self.maxContinuations {
+            let data = try await sendRequest(apiKey: apiKey, body: body)
+            guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                throw .decodingError
+            }
+            if let text = try Self.recipeText(fromReply: json) {
+                return Self.stripImageSyntax(text)
+            }
+            // Paused: send the reply back so Claude carries on where it stopped.
+            var messages = body["messages"] as? [[String: Any]] ?? []
+            guard let content = json["content"] as? [[String: Any]] else { throw .decodingError }
+            messages.append(["role": "assistant", "content": content])
+            body["messages"] = messages
         }
-        // A safety classifier or the model declined: HTTP 200 with no usable content.
-        if json["stop_reason"] as? String == "refusal" {
+        throw .incomplete
+    }
+
+    /// The recipe text in a reply, or nil if Claude paused and should be continued.
+    nonisolated static func recipeText(fromReply json: [String: Any]) throws(APIError) -> String? {
+        switch json["stop_reason"] as? String {
+        case "refusal":
+            // A safety classifier or the model declined: HTTP 200 with no usable content.
             throw .refused
+        case "max_tokens":
+            // Cut off mid-recipe. Saving it would quietly drop the end.
+            throw .tooLong
+        case "pause_turn":
+            return nil
+        default:
+            break
         }
         guard let content = json["content"] as? [[String: Any]] else {
             throw .decodingError
@@ -309,8 +344,7 @@ class AnthropicAPIService {
         if text.trimmingCharacters(in: .whitespacesAndNewlines) == "NOT_A_RECIPE" {
             throw .notARecipe
         }
-
-        return Self.stripImageSyntax(text)
+        return text
     }
 
     /// Send a request to the Anthropic Messages API and handle common error responses.

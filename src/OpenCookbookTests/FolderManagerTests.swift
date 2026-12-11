@@ -9,6 +9,8 @@ import Testing
 import Foundation
 @testable import OpenCookbook
 
+/// One at a time: every FolderManager shares the saved-folder setting.
+@Suite(.serialized)
 struct FolderManagerTests {
 
     @Test func initializesWithNoSelectedFolder() async throws {
@@ -112,5 +114,28 @@ struct FolderManagerTests {
         #expect(FolderManager.appContainerDisplayName(
             forPath: "/private/var/mobile/Library/Mobile Documents/iCloud~com~other~App/Documents") == nil)
         #expect(FolderManager.appContainerDisplayName(forPath: "/var/mobile/Containers/Data/Documents/Recipes") == nil)
+    }
+
+    @Test func missingFolderKeepsSavedChoice() async throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("FolderManagerTests_\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let manager = FolderManager()
+        try manager.saveFolder(folder)
+        defer { manager.clearSavedFolder() }
+
+        // A test can't unplug a drive, so remove the folder instead. Resolving then
+        // fails one way or the other; either way the saved choice must survive.
+        try FileManager.default.removeItem(at: folder)
+        #expect(throws: FolderError.self) { try manager.loadSavedFolder() }
+        #expect(manager.hasSelectedFolder())
+
+        // Choosing another folder replaces it.
+        let other = FileManager.default.temporaryDirectory
+            .appendingPathComponent("FolderManagerTests_\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: other) }
+        try manager.saveFolder(other)
+        #expect(try manager.loadSavedFolder()?.standardizedFileURL.path == other.standardizedFileURL.path)
     }
 }

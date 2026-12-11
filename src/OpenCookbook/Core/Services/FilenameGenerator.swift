@@ -80,6 +80,10 @@ final class FilenameGenerator {
     /// - Returns: True if file exists
     private func fileExists(_ filename: String, in folder: URL) -> Bool {
         let fileURL = folder.appendingPathComponent(filename)
+        // A recipe iCloud hasn't downloaded yet may exist only as a hidden
+        // ".name.md.icloud" placeholder. Its name is still taken.
+        let placeholderURL = folder.appendingPathComponent(".\(filename).icloud")
         return FileManager.default.fileExists(atPath: fileURL.path)
+            || FileManager.default.fileExists(atPath: placeholderURL.path)
     }
 }
