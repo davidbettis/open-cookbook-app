@@ -33,8 +33,9 @@ final class RecipeFileParser {
 
         let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
         let modDate = attributes?[.modificationDate] as? Date
+        let createdDate = attributes?[.creationDate] as? Date
 
-        return try parse(content: content, at: url, modDate: modDate)
+        return try parse(content: content, at: url, modDate: modDate, createdDate: createdDate)
     }
 
     /// Parse pre-loaded RecipeMD content into a RecipeFile (no file I/O).
@@ -45,7 +46,7 @@ final class RecipeFileParser {
     ///   - modDate: The file's modification date, if known
     /// - Returns: A RecipeFile instance with parsed recipe and file metadata
     /// - Throws: RecipeParseError if parsing fails
-    func parse(content: String, at url: URL, modDate: Date?) throws -> RecipeFile {
+    func parse(content: String, at url: URL, modDate: Date?, createdDate: Date? = nil) throws -> RecipeFile {
         let recipe: Recipe
         do {
             recipe = try parser.parse(content)
@@ -56,7 +57,8 @@ final class RecipeFileParser {
         return RecipeFile(
             filePath: url,
             recipe: recipe,
-            fileModifiedDate: modDate
+            fileModifiedDate: modDate,
+            fileCreatedDate: createdDate
         )
     }
 }

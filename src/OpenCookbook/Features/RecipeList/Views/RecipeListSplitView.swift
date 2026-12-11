@@ -57,6 +57,9 @@ struct RecipeListSplitView: View {
                     }
 
                     ToolbarItem(placement: .primaryAction) {
+                        RecipeSortMenu(sortOrder: $viewModel.sortOrder)
+                    }
+                    ToolbarItem(placement: .primaryAction) {
                         RecipeAddMenu(
                             onNewRecipe: { showAddRecipe = true },
                             onImportFromWebsite: { importSource = .website },

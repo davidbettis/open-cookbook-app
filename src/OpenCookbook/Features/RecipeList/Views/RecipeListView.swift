@@ -21,12 +21,18 @@ class RecipeListViewModel {
     /// Search service for filtering recipes
     let searchService = RecipeSearchService()
 
-    /// Recipes to display (filtered or all)
+    /// How the library is sorted. Remembered on this device.
+    var sortOrder: RecipeSortOrder {
+        didSet { defaults.set(Data(sortOrder.rawValue.utf8), forKey: RecipeSortOrder.defaultsKey) }
+    }
+
+    @ObservationIgnored private let defaults: any DataDefaults
+    @ObservationIgnored let viewHistory: RecipeViewHistory
+
+    /// Recipes to display (filtered or all), in the chosen order
     var displayedRecipes: [RecipeFile] {
-        if searchService.hasActiveFilters {
-            return searchService.filteredRecipes
-        }
-        return recipeStore.recipes
+        let recipes = searchService.hasActiveFilters ? searchService.filteredRecipes : recipeStore.recipes
+        return sortOrder.sorted(recipes, lastViewed: viewHistory.lastViewed)
     }
 
     // MARK: - Edit Mode
@@ -90,8 +96,17 @@ class RecipeListViewModel {
 
     // MARK: - Initialization
 
-    init(recipeStore: RecipeStore) {
+    init(
+        recipeStore: RecipeStore,
+        defaults: any DataDefaults = UserDefaults.standard,
+        viewHistory: RecipeViewHistory = .shared
+    ) {
         self.recipeStore = recipeStore
+        self.defaults = defaults
+        self.viewHistory = viewHistory
+        self.sortOrder = (defaults.data(forKey: RecipeSortOrder.defaultsKey)
+            .flatMap { String(data: $0, encoding: .utf8) })
+            .flatMap(RecipeSortOrder.init(rawValue:)) ?? .name
     }
 
     // MARK: - Methods
@@ -188,6 +203,9 @@ struct RecipeListView: View {
                         .accessibilityLabel("Open Cookbook")
                 }
                 if !viewModel.isEditMode {
+                    ToolbarItem(placement: .primaryAction) {
+                        RecipeSortMenu(sortOrder: $viewModel.sortOrder)
+                    }
                     ToolbarItem(placement: .primaryAction) {
                         RecipeAddMenu(
                             onNewRecipe: { showAddRecipe = true },

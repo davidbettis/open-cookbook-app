@@ -168,7 +168,8 @@ class RecipeStore {
                 id: recipeFile.id,
                 filePath: fileURL,
                 recipe: recipeFile.recipe,
-                fileModifiedDate: Self.modificationDate(of: fileURL)
+                fileModifiedDate: Self.modificationDate(of: fileURL),
+                fileCreatedDate: (try? FileManager.default.attributesOfItem(atPath: fileURL.path))?[.creationDate] as? Date
             )
 
             insertInStore(savedRecipeFile)
@@ -198,7 +199,8 @@ class RecipeStore {
                 id: recipeFile.id,
                 filePath: fileURL,
                 recipe: reparsed.recipe,
-                fileModifiedDate: reparsed.fileModifiedDate
+                fileModifiedDate: reparsed.fileModifiedDate,
+                fileCreatedDate: reparsed.fileCreatedDate
             )
 
             replaceInStore(updatedRecipeFile)
@@ -248,7 +250,8 @@ class RecipeStore {
                 id: originalID,
                 filePath: filePath,
                 recipe: reparsed.recipe,
-                fileModifiedDate: reparsed.fileModifiedDate
+                fileModifiedDate: reparsed.fileModifiedDate,
+                fileCreatedDate: reparsed.fileCreatedDate
             )
 
             replaceInStore(updatedRecipeFile)
@@ -348,12 +351,18 @@ class RecipeStore {
         }
     }
 
-    /// Write markdown content to a file atomically
+    /// Write markdown content to a file atomically, keeping its creation date.
+    /// An atomic write replaces the file with a new one, which would otherwise make
+    /// every edited recipe look newly created.
     private func writeMarkdown(_ markdown: String, to fileURL: URL) throws {
+        let created = (try? FileManager.default.attributesOfItem(atPath: fileURL.path))?[.creationDate] as? Date
         do {
             try markdown.write(to: fileURL, atomically: true, encoding: .utf8)
         } catch {
             throw RecipeWriteError.writeError(underlying: error)
+        }
+        if let created {
+            try? FileManager.default.setAttributes([.creationDate: created], ofItemAtPath: fileURL.path)
         }
     }
 
@@ -419,8 +428,7 @@ class RecipeStore {
                     guard !Self.hasChangedOnDisk(recipeFile) else {
                         throw RecipeWriteError.fileModifiedExternally
                     }
-                    let markdown = serializer.serialize(updated)
-                    try markdown.write(to: recipeFile.filePath, atomically: true, encoding: .utf8)
+                    try writeMarkdown(serializer.serialize(updated), to: recipeFile.filePath)
                     updated.fileModifiedDate = Self.modificationDate(of: recipeFile.filePath)
                 }
 
@@ -493,6 +501,7 @@ class RecipeStore {
                 group.addTask {
                     let attrs = try? FileManager.default.attributesOfItem(atPath: url.path)
                     let modDate = attrs?[.modificationDate] as? Date
+                    let createdDate = attrs?[.creationDate] as? Date
 
                     // Not downloaded: either a placeholder under the real name, or only
                     // a hidden ".Name.md.icloud" placeholder, so no file at this path yet.
@@ -509,7 +518,7 @@ class RecipeStore {
                     guard let content = try? String(contentsOf: url, encoding: .utf8) else {
                         return (url, modDate, .unreadable)
                     }
-                    return (url, modDate, .content(content))
+                    return (url, modDate, .content(content, createdDate: createdDate))
                 }
             }
 
@@ -527,9 +536,9 @@ class RecipeStore {
                         newRecipes.append(cached)
                     }
 
-                case .content(let content):
+                case .content(let content, let createdDate):
                     do {
-                        let recipeFile = try parser.parse(content: content, at: url, modDate: modDate)
+                        let recipeFile = try parser.parse(content: content, at: url, modDate: modDate, createdDate: createdDate)
                         recipeCache[url] = recipeFile
                         newRecipes.append(recipeFile)
                     } catch {
@@ -629,8 +638,8 @@ extension RecipeStore {
         case placeholder
         /// Modification date matches the cached entry — reuse it, no read needed.
         case unchanged
-        /// Freshly read markdown, still to be parsed.
-        case content(String)
+        /// Freshly read markdown, still to be parsed, and when the file was created.
+        case content(String, createdDate: Date?)
         /// The file exists but its content could not be read.
         case unreadable
     }

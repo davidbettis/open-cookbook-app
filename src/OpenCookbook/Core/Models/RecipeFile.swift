@@ -22,6 +22,9 @@ struct RecipeFile: Identifiable, Hashable {
     /// File modification date for cache invalidation
     var fileModifiedDate: Date?
 
+    /// When the file was created, for sorting by Recently Created
+    var fileCreatedDate: Date?
+
     /// Parse error if file couldn't be fully parsed
     var parseError: RecipeParseError?
 
@@ -56,12 +59,14 @@ struct RecipeFile: Identifiable, Hashable {
         filePath: URL,
         recipe: Recipe,
         fileModifiedDate: Date? = nil,
+        fileCreatedDate: Date? = nil,
         parseError: RecipeParseError? = nil
     ) {
         self.id = id
         self.filePath = filePath
         self.recipe = recipe
         self.fileModifiedDate = fileModifiedDate
+        self.fileCreatedDate = fileCreatedDate
         self.parseError = parseError
     }
 
