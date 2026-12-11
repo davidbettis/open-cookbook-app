@@ -40,14 +40,7 @@ struct OpenCookbookApp: App {
             .onAppear {
                 sharedKeyCoordinator.becomeCurrent()
 
-                // Load saved folder on launch
-                do {
-                    try folderManager.loadSavedFolder()
-                } catch let error as FolderError {
-                    showError = error
-                } catch {
-                    // Ignore other errors on launch
-                }
+                reloadSavedFolder()
 
                 // Check for queued recipe from before onboarding
                 loadQueuedRecipe()
@@ -56,12 +49,22 @@ struct OpenCookbookApp: App {
                 handleIncomingURL(url)
             }
             .alert(
-                "Folder Error",
+                "Folder Unavailable",
                 isPresented: .constant(showError != nil),
                 presenting: showError
             ) { error in
-                Button("OK") {
-                    showError = nil
+                if error == .folderNotFound || error == .invalidBookmark {
+                    Button("Try Again") {
+                        showError = nil
+                        reloadSavedFolder()
+                    }
+                    Button("Choose Another Folder", role: .cancel) {
+                        showError = nil
+                    }
+                } else {
+                    Button("OK") {
+                        showError = nil
+                    }
                 }
             } message: { error in
                 Text(error.errorDescription ?? "An unknown error occurred")
@@ -73,6 +76,19 @@ struct OpenCookbookApp: App {
                     Text(error.localizedDescription)
                 }
             }
+        }
+    }
+
+    /// Opens the saved folder, or explains why it can't. The saved folder is kept
+    /// either way, so Try Again works once the folder is available.
+    private func reloadSavedFolder() {
+        do {
+            try folderManager.loadSavedFolder()
+        } catch let error as FolderError {
+            // Shown after the current alert closes, so a repeat failure still appears.
+            Task { @MainActor in showError = error }
+        } catch {
+            // Ignore other errors on launch
         }
     }
 

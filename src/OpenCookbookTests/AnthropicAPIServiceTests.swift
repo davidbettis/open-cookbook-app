@@ -200,4 +200,37 @@ struct AnthropicAPIServiceTests {
         #expect(AnthropicAPIService.APIError.usageLimitReached(message: "x").errorDescription
             == "Your Anthropic account has reached its usage or credit limit. Check your plan in the Claude Console.")
     }
+
+    // MARK: - Reading replies
+
+    static func reply(stop: String, text: String = "# Soup\n\n---\n\n- *1* onion") -> [String: Any] {
+        ["stop_reason": stop, "content": [["type": "text", "text": text]]]
+    }
+
+    @Test("A finished reply gives the recipe text")
+    func finishedReply() throws {
+        #expect(try AnthropicAPIService.recipeText(fromReply: Self.reply(stop: "end_turn"))?.hasPrefix("# Soup") == true)
+    }
+
+    @Test("A reply cut off at the length limit is an error, not a short recipe")
+    func cutOffReply() {
+        #expect(throws: AnthropicAPIService.APIError.tooLong) {
+            try AnthropicAPIService.recipeText(fromReply: Self.reply(stop: "max_tokens"))
+        }
+    }
+
+    @Test("A paused reply asks to be continued rather than returning its partial text")
+    func pausedReply() throws {
+        #expect(try AnthropicAPIService.recipeText(fromReply: Self.reply(stop: "pause_turn", text: "I'll fetch that page.")) == nil)
+    }
+
+    @Test("Refusals and non-recipes are still reported")
+    func refusalAndNotARecipe() {
+        #expect(throws: AnthropicAPIService.APIError.refused) {
+            try AnthropicAPIService.recipeText(fromReply: Self.reply(stop: "refusal"))
+        }
+        #expect(throws: AnthropicAPIService.APIError.notARecipe) {
+            try AnthropicAPIService.recipeText(fromReply: Self.reply(stop: "end_turn", text: "NOT_A_RECIPE"))
+        }
+    }
 }

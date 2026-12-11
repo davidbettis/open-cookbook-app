@@ -300,4 +300,64 @@ struct BulkTagEditingTests {
             #expect(item.count == 1)
         }
     }
+
+    // MARK: - Changes from other devices
+
+    /// A store that doesn't reload on folder events, as when another device's
+    /// change hasn't reached this one yet.
+    func quietStore() -> RecipeStore {
+        let monitor = RecipeFileMonitor()
+        let store = RecipeStore(fileMonitor: monitor)
+        monitor.onFilesChanged = nil
+        return store
+    }
+
+    @Test("Bulk edits skip a recipe changed elsewhere since it loaded, keeping that change")
+    func bulkSkipsChangedRecipe() async throws {
+        let testDir = createTestDirectory(with: ["soup.md": "# Soup\n\n*comfort*\n\n---\n\n- broth\n\n---\n"])
+        let store = quietStore()
+        defer { store.reset(); cleanupTestDirectory(testDir) }
+        await store.loadRecipes(from: testDir)
+
+        let file = testDir.appendingPathComponent("soup.md")
+        let edited = "# Soup\n\n*comfort*\n\n---\n\n- broth\n- leeks\n\n---\n"
+        try edited.write(to: file, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: file.path)
+
+        let result = store.bulkAddTags(["dinner"], to: Set(store.recipes.map(\.id)))
+
+        #expect(result.successCount == 0)
+        #expect(result.failureCount == 1)
+        #expect(try String(contentsOf: file, encoding: .utf8) == edited)
+    }
+
+    @Test("Bulk edits don't bring back a recipe deleted elsewhere")
+    func bulkSkipsDeletedRecipe() async throws {
+        let testDir = createTestDirectory(with: ["soup.md": "# Soup\n\n*comfort*\n\n---\n\n- broth\n\n---\n"])
+        let store = quietStore()
+        defer { store.reset(); cleanupTestDirectory(testDir) }
+        await store.loadRecipes(from: testDir)
+
+        let file = testDir.appendingPathComponent("soup.md")
+        try FileManager.default.removeItem(at: file)
+
+        let result = store.bulkAddTags(["dinner"], to: Set(store.recipes.map(\.id)))
+
+        #expect(result.failureCount == 1)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test("Editing the same recipes twice in a row works: the app's own writes aren't outside changes")
+    func bulkTwiceInARow() async throws {
+        let testDir = createTestDirectory(with: ["soup.md": "# Soup\n\n*comfort*\n\n---\n\n- broth\n\n---\n"])
+        let store = quietStore()
+        defer { store.reset(); cleanupTestDirectory(testDir) }
+        await store.loadRecipes(from: testDir)
+        let ids = Set(store.recipes.map(\.id))
+
+        #expect(store.bulkAddTags(["dinner"], to: ids).successCount == 1)
+        try await Task.sleep(for: .milliseconds(1100))
+        #expect(store.bulkAddTags(["quick"], to: ids).successCount == 1)
+        #expect(store.recipes.first?.tags.contains("quick") == true)
+    }
 }

@@ -22,29 +22,11 @@ struct TagPickerView: View {
         Dictionary(uniqueKeysWithValues: tagFrequencies.map { ($0.name, $0.count) })
     }
 
-    private var customTags: [TagFrequency] {
-        tagFrequencies.filter { !$0.isBuiltIn }
-    }
-
-    /// Tags from selectedTags that don't appear in tagFrequencies at all (newly added custom tags)
-    private var newCustomTags: [String] {
-        let knownNames = Set(tagFrequencies.map(\.name))
-        return selectedTags.filter { !knownNames.contains($0) }.sorted()
-    }
-
     private var filteredCategories: [(TagVocabulary.Category, [String])] {
         TagVocabulary.Category.allCases.compactMap { category in
             let tags = category.tags.filter { matchesSearch($0) }
             return tags.isEmpty ? nil : (category, tags)
         }
-    }
-
-    private var filteredCustomTags: [TagFrequency] {
-        customTags.filter { matchesSearch($0.name) }
-    }
-
-    private var filteredNewCustomTags: [String] {
-        newCustomTags.filter { matchesSearch($0) }
     }
 
     private func matchesSearch(_ tag: String) -> Bool {

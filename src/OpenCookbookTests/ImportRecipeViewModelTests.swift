@@ -7,6 +7,7 @@
 
 import Foundation
 import Testing
+import UIKit
 @testable import OpenCookbook
 
 @MainActor
@@ -309,5 +310,32 @@ struct ImportRecipeViewModelTests {
 
         #expect(vm.missingKeyMessage == ImportRecipeViewModel.noSelectedKeyMessage)
         #expect(vm.state == .error(ImportRecipeViewModel.noSelectedKeyMessage))
+    }
+
+    // MARK: - Photo upload size
+
+    static func solidImage(width: CGFloat, height: CGFloat) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).image { context in
+            UIColor.orange.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        }
+    }
+
+    @Test("A large photo is scaled so its longest side is 1568 px")
+    func largePhotoScaledDown() throws {
+        let data = try #require(ImportRecipeViewModel.preparedForUpload(Self.solidImage(width: 8064, height: 6048)))
+        let image = try #require(UIImage(data: data))
+        #expect(image.size.width * image.scale == 1568)
+        #expect(image.size.height * image.scale == 1176)
+        #expect(data.count < 3_750_000)
+    }
+
+    @Test("A small photo keeps its size")
+    func smallPhotoKeepsSize() throws {
+        let data = try #require(ImportRecipeViewModel.preparedForUpload(Self.solidImage(width: 800, height: 600)))
+        let image = try #require(UIImage(data: data))
+        #expect(image.size.width * image.scale == 800)
     }
 }

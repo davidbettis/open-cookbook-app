@@ -92,10 +92,6 @@ final class ConfirmSharedKeyViewModel {
         state == .alreadyAdded && currentSelection == nil
     }
 
-    var isBusy: Bool {
-        state == .loading || state == .verifying
-    }
-
     private var sharer: String {
         share.ownerName ?? "the person who shared it"
     }

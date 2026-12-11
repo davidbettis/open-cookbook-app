@@ -9,6 +9,11 @@
 - See who you've shared with, and resend, show or cancel invitations before they expire
 - bug: library could stay on "Loading recipes" after iCloud finished downloading
 - bug: switching to the Recipes tab flashed the loading banner
+- bug: adding or removing tags on several recipes could undo edits made on another device, or bring back a deleted recipe
+- bug: a new recipe could replace one with the same name that iCloud hadn't downloaded yet
+- bug: a long imported recipe could be saved with its end cut off
+- bug: the app forgot the recipe folder if it was unavailable at launch, such as on a drive that wasn't connected
+- bug: photo import was slow with large photos, and some photos from newer iPhones failed
 
 1.0.9
 - bug: library could hang on "Loading 0 of N recipes..." at launch, most often on Mac with a large iCloud folder
