@@ -1,20 +1,14 @@
 # Release History
 
 1.0.10
-- Keep several Claude keys and choose which one imports use in Settings. Each key shows its last four characters and when it was added
-- New keys are checked with Anthropic before they're saved
-- Clearer import messages when a key is invalid or has reached its spending limit
-- Share a Claude key with friends or family: enter the email or phone number they use with Apple, and send them the link. Only their Apple Account can open it, and the key is end-to-end encrypted in your iCloud
-- See who you've shared with, whether they've added the key, and cancel invitations they haven't opened
-- Hand over an invitation in person: show it as a QR code to scan with the iPhone camera, or save it to Photos as a card to print. Invitations waiting to be opened can be sent again or shown as a QR code, and show when they expire
-- When sharing a key, tap the eye to check it. Deleting clears the whole key
-- Recipients see who is sharing and who pays before adding the key. On a Mac, an invitation link can also be pasted into Settings → Claude Keys → Add Key → Open an Invitation
-- Claude keys now have their own screen in Settings
-- Claude keys sync to your other devices with iCloud Keychain, so a key added on one is ready on all of them
-- Choose Haiku, Sonnet or Opus for imports. Imports always use the newest version of that model, with no app update needed
-- Keep recipes in iCloud Drive with one tap: setup and Settings offer an Open Cookbook folder that's on all your devices and shows in Files like Pages or Numbers
-- bug: library could stay on "Loading recipes" after iCloud had finished downloading them, most often on first setup
-- bug: switching back to the Recipes tab flashed the loading banner
+- ONBOARDING FIX: Keep recipes in iCloud Drive with one tap, in an Open Cookbook folder on all your devices
+- NO UPDATES REQUIRED FOR NEW MODEL VERSIONS: Choose Haiku, Sonnet or Opus for imports, always the newest version
+- SHARE A KEY: Share a Claude key with friends or family by link or QR code. Only their Apple Account can open it, and the key stays end-to-end encrypted
+- Keep several Claude keys on their own Settings screen, pick which one imports use, and sync them with iCloud Keychain
+- New keys are checked before they're saved, and import errors say when a key is invalid or has hit its spending limit
+- See who you've shared with, and resend, show or cancel invitations before they expire
+- bug: library could stay on "Loading recipes" after iCloud finished downloading
+- bug: switching to the Recipes tab flashed the loading banner
 
 1.0.9
 - bug: library could hang on "Loading 0 of N recipes..." at launch, most often on Mac with a large iCloud folder
