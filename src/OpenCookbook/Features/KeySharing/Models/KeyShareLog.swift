@@ -29,6 +29,10 @@ struct KeyShareLogEntry: Codable, Identifiable, Equatable, Sendable {
     let createdAt: Date
     let expiresAt: Date
     var status: Status
+    /// The invitation link, so it can be sent again or shown as a QR code. The
+    /// link alone grants nothing: only the invited Apple Account can open it.
+    /// `nil` for invitations saved before links were kept, until iCloud fills it in.
+    var shareURL: URL? = nil
 
     var displayName: String {
         recipientName ?? recipient

@@ -67,12 +67,18 @@ final class ShareAccessViewModel {
         }
 
         for share in outgoing {
-            let entry = log.entries().first { $0.recordName == share.recordName }
+            var entry = log.entries().first { $0.recordName == share.recordName }
             let isExpired = share.expiresAt.map { $0 < now() } ?? false
             guard entry != nil || isExpired else {
                 // Sent from another device on this account. Leave it for that device,
                 // so it can mark the invitation received; only clean it up once expired.
                 continue
+            }
+            if var filled = entry, filled.status == .waiting, filled.shareURL == nil, let url = share.url {
+                // Saved before links were kept: fill it in so it can be sent again.
+                filled.shareURL = url
+                log.update(filled)
+                entry = filled
             }
             if let invitee = share.acceptedInvitee {
                 // If the delete fails, the share is still listed next time and is retried.

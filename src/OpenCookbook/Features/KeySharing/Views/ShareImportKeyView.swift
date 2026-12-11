@@ -117,9 +117,7 @@ private struct ShareKeyInputSection: View {
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
             // No .password content type: iOS shouldn't offer to save this key.
-            SecureField("Workspace API Key", text: $viewModel.keyInput)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
+            RevealableKeyField(title: "Workspace API Key", text: $viewModel.keyInput)
         } header: {
             Text("Send To")
         } footer: {

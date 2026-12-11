@@ -180,4 +180,40 @@ struct ShareAccessViewModelTests {
         #expect(log.otherRecipient(ofKeyWithFingerprint: "fp-1", excluding: "x@example.com") == "person1@example.com")
         #expect(log.otherRecipient(ofKeyWithFingerprint: "fp-2", excluding: "x@example.com") == nil)
     }
+
+    // MARK: - Invitation links
+
+    @Test("A waiting invitation saved without its link gets it from iCloud")
+    func fillsInMissingLink() async throws {
+        let link = try #require(URL(string: "https://www.icloud.com/share/abc"))
+        var share = Self.outgoing(1, status: .pending)
+        share.url = link
+        let (vm, _, log) = make([Self.entry(1)], outgoing: [share])
+        await vm.refresh()
+        #expect(vm.entries.first?.shareURL == link)
+        #expect(log.entries().first?.shareURL == link)
+    }
+
+    @Test("A link filled in during refresh doesn't stop an expired invitation being cleaned up")
+    func fillsInLinkAndStillExpires() async throws {
+        var share = Self.outgoing(1, status: .pending, expiresIn: -Self.day)
+        share.url = try #require(URL(string: "https://www.icloud.com/share/abc"))
+        let (vm, sharing, _) = make([Self.entry(1, expiresIn: -Self.day)], outgoing: [share])
+        await vm.refresh()
+        #expect(sharing.deleted == ["record-1"])
+        #expect(vm.entries.first?.status == .expired)
+    }
+
+    @Test("Invitations saved before links were kept still load")
+    func decodesEntryWithoutLink() throws {
+        let entry = Self.entry(1)
+        let encoded = try JSONEncoder().encode([entry])
+        var object = try #require(try JSONSerialization.jsonObject(with: encoded) as? [[String: Any]])
+        object[0].removeValue(forKey: "shareURL")
+        let old = try JSONSerialization.data(withJSONObject: object)
+
+        let decoded = try JSONDecoder().decode([KeyShareLogEntry].self, from: old)
+        #expect(decoded.first?.recordName == "record-1")
+        #expect(decoded.first?.shareURL == nil)
+    }
 }
